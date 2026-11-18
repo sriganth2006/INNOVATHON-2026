@@ -16,6 +16,7 @@ const Team = require('../models/Team');
 const Submission = require('../models/Submission');
 const Payment = require('../models/Payment');
 const RoundResult = require('../models/RoundResult');
+const ContactMessage = require('../models/ContactMessage');
 const exportService = require('../services/exportService');
 
 function getMaxPdfRecords() {
@@ -427,10 +428,68 @@ async function exportResource(req, res, next) {
         break;
       }
 
+      case 'contact-messages': {
+        Model = ContactMessage;
+        query = {};
+        reportTitle = 'Public Contact Inquiries Directory';
+
+        if (status && status !== 'ALL') {
+          query.status = status;
+        }
+
+        if (search) {
+          const term = search.trim();
+          query.$or = [
+            { name: new RegExp(term, 'i') },
+            { email: new RegExp(term, 'i') },
+            { subject: new RegExp(term, 'i') },
+            { message: new RegExp(term, 'i') },
+          ];
+        }
+
+        fieldDefinitions = [
+          { label: 'Sender Name', path: 'name' },
+          { label: 'Email', path: 'email' },
+          { label: 'Subject', path: 'subject' },
+          { label: 'Message', path: 'message' },
+          { label: 'Status', path: 'status' },
+          { label: 'Admin Notes', path: 'adminNotes' },
+          {
+            label: 'Emailed to Admin',
+            value: (doc) => (doc.emailSentToAdmin ? 'Yes' : 'No'),
+          },
+          {
+            label: 'Submitted At',
+            value: (doc) => (doc.createdAt ? new Date(doc.createdAt).toISOString() : ''),
+          },
+        ];
+
+        pdfColumns = [
+          {
+            header: 'Date',
+            width: 65,
+            value: (doc) => (doc.createdAt ? new Date(doc.createdAt).toLocaleDateString() : ''),
+          },
+          {
+            header: 'Sender',
+            width: 110,
+            value: (doc) => `${doc.name || ''}\n${doc.email || ''}`,
+          },
+          { header: 'Subject', width: 130, path: 'subject' },
+          { header: 'Status', width: 55, path: 'status' },
+          {
+            header: 'Message Snippet',
+            width: 150,
+            value: (doc) => (doc.message ? String(doc.message).substring(0, 80) : ''),
+          },
+        ];
+        break;
+      }
+
       default:
         return res.status(400).json({
           success: false,
-          message: `Unknown export resource: ${resource}. Supported: students, mentors, teams, round1-submissions, round2-submissions, payments, results.`,
+          message: `Unknown export resource: ${resource}. Supported: students, mentors, teams, round1-submissions, round2-submissions, payments, results, contact-messages.`,
         });
     }
 
@@ -604,6 +663,64 @@ async function exportSummaryReport(req, res, next) {
           ],
           cursor,
         });
+        break;
+      }
+
+      case 'contact-messages': {
+        Model = ContactMessage;
+        query = {};
+        reportTitle = 'Public Contact Inquiries Directory';
+
+        if (status && status !== 'ALL') {
+          query.status = status;
+        }
+
+        if (search) {
+          const term = search.trim();
+          query.$or = [
+            { name: new RegExp(term, 'i') },
+            { email: new RegExp(term, 'i') },
+            { subject: new RegExp(term, 'i') },
+            { message: new RegExp(term, 'i') },
+          ];
+        }
+
+        fieldDefinitions = [
+          { label: 'Sender Name', path: 'name' },
+          { label: 'Email', path: 'email' },
+          { label: 'Subject', path: 'subject' },
+          { label: 'Message', path: 'message' },
+          { label: 'Status', path: 'status' },
+          { label: 'Admin Notes', path: 'adminNotes' },
+          {
+            label: 'Emailed to Admin',
+            value: (doc) => (doc.emailSentToAdmin ? 'Yes' : 'No'),
+          },
+          {
+            label: 'Submitted At',
+            value: (doc) => (doc.createdAt ? new Date(doc.createdAt).toISOString() : ''),
+          },
+        ];
+
+        pdfColumns = [
+          {
+            header: 'Date',
+            width: 65,
+            value: (doc) => (doc.createdAt ? new Date(doc.createdAt).toLocaleDateString() : ''),
+          },
+          {
+            header: 'Sender',
+            width: 110,
+            value: (doc) => `${doc.name || ''}\n${doc.email || ''}`,
+          },
+          { header: 'Subject', width: 130, path: 'subject' },
+          { header: 'Status', width: 55, path: 'status' },
+          {
+            header: 'Message Snippet',
+            width: 150,
+            value: (doc) => (doc.message ? String(doc.message).substring(0, 80) : ''),
+          },
+        ];
         break;
       }
 

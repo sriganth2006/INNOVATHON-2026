@@ -16,11 +16,75 @@ const hackathonSettingsSchema = new mongoose.Schema(
       unique: true,
     },
 
+    /** Flag indicating default seed data has been initialized (prevents subsequent overwrites) */
+    isInitialized: {
+      type: Boolean,
+      default: false,
+    },
+
     // ── Event Identity ────────────────────────────────────────────────────────
     eventName: { type: String, default: 'INNOVATHON 2026' },
     tagline: { type: String, default: 'Innovate. Build. Transform.' },
     organizer: { type: String, default: 'CraffixWeb Technologies in association with SRIT CSE' },
     aboutText: { type: String },
+
+    // ── About Page Objectives & Organizer Details ─────────────────────────────
+    aboutObjectives: [
+      {
+        title: { type: String, required: true, trim: true },
+        description: { type: String, required: true, trim: true },
+        icon: { type: String, default: 'Target' },
+        order: { type: Number, default: 0 },
+      },
+    ],
+    organizerDetails: {
+      collegeName: { type: String, default: 'Srinivasa Ramanujan Institute of Technology (SRIT)' },
+      department: { type: String, default: 'Department of Computer Science and Engineering' },
+      partnerCompany: { type: String, default: 'CraffixWeb Technologies' },
+      collaborationSummary: { type: String },
+      brochureUrl: { type: String },
+      _id: false,
+    },
+
+    // ── Guidelines Management (Admin Add, Edit, Delete, Reorder) ───────────────
+    guidelines: [
+      {
+        title: { type: String, required: true, trim: true },
+        content: { type: String, required: true, trim: true },
+        category: {
+          type: String,
+          enum: ['General', 'Eligibility', 'Submission', 'Evaluation', 'Code of Conduct'],
+          default: 'General',
+        },
+        order: { type: Number, default: 0 },
+        isPublished: { type: Boolean, default: true },
+      },
+    ],
+
+    // ── FAQs Management (Admin Add, Edit, Delete, Reorder) ────────────────────
+    faqs: [
+      {
+        question: { type: String, required: true, trim: true },
+        answer: { type: String, required: true, trim: true },
+        category: {
+          type: String,
+          enum: ['General', 'Registration', 'Eligibility', 'Submissions', 'Payments & Rounds', 'Logistics'],
+          default: 'General',
+        },
+        order: { type: Number, default: 0 },
+        isPublished: { type: Boolean, default: true },
+      },
+    ],
+
+    // ── Decoupled Homepage Countdown Timer ────────────────────────────────────
+    // Strictly independent of round submission deadlines & payment deadlines
+    countdownTarget: {
+      title: { type: String, default: 'Hackathon Grand Launch' },
+      targetDate: { type: Date, default: null },
+      isEnabled: { type: Boolean, default: true },
+      fallbackMessage: { type: String, default: 'Registrations Open' },
+      _id: false,
+    },
 
     // ── Team Size Rules ───────────────────────────────────────────────────────
     teamSize: {
@@ -130,11 +194,21 @@ const hackathonSettingsSchema = new mongoose.Schema(
 
     // ── Contact Info ──────────────────────────────────────────────────────────
     contactInfo: {
-      companyName: { type: String },
+      companyName: { type: String, default: 'CraffixWeb Technologies' },
       address: { type: String },
-      email: { type: String },
+      email: { type: String, default: 'support@innovathon2026.com' },
       phone: { type: String },
+      supportHours: { type: String, default: 'Monday – Saturday: 9:00 AM – 6:00 PM IST' },
       mapEmbedUrl: { type: String },
+      organizers: [
+        {
+          name: { type: String, required: true, trim: true },
+          role: { type: String, required: true, trim: true },
+          email: { type: String, trim: true, lowercase: true },
+          phone: { type: String, trim: true },
+          order: { type: Number, default: 0 },
+        },
+      ],
       socialLinks: [
         {
           platform: { type: String },

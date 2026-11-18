@@ -39,6 +39,8 @@ const getPublicSettings = asyncHandler(async (req, res) => {
     tagline: settings.tagline,
     organizer: settings.organizer,
     aboutText: settings.aboutText,
+    aboutObjectives: (settings.aboutObjectives || []).sort((a, b) => (a.order || 0) - (b.order || 0)),
+    organizerDetails: settings.organizerDetails || {},
     teamSize: {
       min: settings.teamSize?.min || 4,
       max: settings.teamSize?.max || 5,
@@ -48,6 +50,28 @@ const getPublicSettings = asyncHandler(async (req, res) => {
     importantDates: settings.importantDates || [],
     teamRules: settings.teamRules || [],
     prizes: settings.prizes || [],
+    guidelines: (settings.guidelines || [])
+      .filter((g) => g.isPublished !== false)
+      .sort((a, b) => (a.order || 0) - (b.order || 0)),
+    faqs: (settings.faqs || [])
+      .filter((f) => f.isPublished !== false)
+      .sort((a, b) => (a.order || 0) - (b.order || 0)),
+    contactInfo: {
+      companyName: settings.contactInfo?.companyName || 'CraffixWeb Technologies',
+      address: settings.contactInfo?.address || '',
+      email: settings.contactInfo?.email || 'support@innovathon2026.com',
+      phone: settings.contactInfo?.phone || '',
+      supportHours: settings.contactInfo?.supportHours || 'Monday – Saturday: 9:00 AM – 6:00 PM IST',
+      mapEmbedUrl: settings.contactInfo?.mapEmbedUrl || '',
+      organizers: (settings.contactInfo?.organizers || []).sort((a, b) => (a.order || 0) - (b.order || 0)),
+      socialLinks: settings.contactInfo?.socialLinks || [],
+    },
+    countdownTarget: settings.countdownTarget || {
+      title: 'Hackathon Grand Launch',
+      targetDate: null,
+      isEnabled: true,
+      fallbackMessage: 'Registrations Open',
+    },
     submissionInstructions: settings.submissionInstructions || {},
     paymentRules: settings.paymentRules || [],
     hasCustomGuidelines: !!settings.guidelinesPdfPath,
@@ -495,8 +519,268 @@ const updateGuidelinesRules = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * @desc    Fetch complete settings document for Admin management
+ * @route   GET /api/settings/admin
+ * @access  Auth (Admin)
+ */
+const getAdminSettings = asyncHandler(async (req, res) => {
+  let settings = await HackathonSettings.findOne({ key: 'default' });
+  if (!settings) {
+    settings = await HackathonSettings.create({ key: 'default' });
+  }
+
+  return sendSuccess(res, 'Admin settings retrieved.', settings);
+});
+
+/**
+ * @desc    Update public content fields (Branding, About, Objectives, Domains, Contact)
+ *          Uses field-specific updates to protect unrelated settings (fees, PDF, venue).
+ * @route   PUT /api/settings/content
+ * @access  Auth (Admin)
+ */
+const updateSettingsContent = asyncHandler(async (req, res) => {
+  let settings = await HackathonSettings.findOne({ key: 'default' });
+  if (!settings) {
+    settings = await HackathonSettings.create({ key: 'default' });
+  }
+
+  const {
+    eventName,
+    tagline,
+    organizer,
+    aboutText,
+    aboutObjectives,
+    organizerDetails,
+    domains,
+    contactInfo,
+    importantDates,
+    prizes,
+    teamRules,
+  } = req.body;
+
+  // Field-specific updates: only update fields explicitly passed
+  if (eventName !== undefined) settings.eventName = String(eventName).trim();
+  if (tagline !== undefined) settings.tagline = String(tagline).trim();
+  if (organizer !== undefined) settings.organizer = String(organizer).trim();
+  if (aboutText !== undefined) settings.aboutText = String(aboutText).trim();
+
+  if (Array.isArray(aboutObjectives)) {
+    settings.aboutObjectives = aboutObjectives
+      .map((item, idx) => ({
+        title: String(item.title || '').trim(),
+        description: String(item.description || '').trim(),
+        icon: item.icon ? String(item.icon).trim() : 'Target',
+        order: typeof item.order === 'number' ? item.order : idx,
+      }))
+      .filter((item) => item.title && item.description);
+  }
+
+  if (organizerDetails && typeof organizerDetails === 'object') {
+    settings.organizerDetails = {
+      collegeName: organizerDetails.collegeName !== undefined ? String(organizerDetails.collegeName).trim() : settings.organizerDetails?.collegeName,
+      department: organizerDetails.department !== undefined ? String(organizerDetails.department).trim() : settings.organizerDetails?.department,
+      partnerCompany: organizerDetails.partnerCompany !== undefined ? String(organizerDetails.partnerCompany).trim() : settings.organizerDetails?.partnerCompany,
+      collaborationSummary: organizerDetails.collaborationSummary !== undefined ? String(organizerDetails.collaborationSummary).trim() : settings.organizerDetails?.collaborationSummary,
+      brochureUrl: organizerDetails.brochureUrl !== undefined ? String(organizerDetails.brochureUrl).trim() : settings.organizerDetails?.brochureUrl,
+    };
+  }
+
+  if (Array.isArray(domains)) {
+    settings.domains = domains
+      .map((d) => ({
+        name: String(d.name || '').trim(),
+        description: String(d.description || '').trim(),
+        icon: d.icon ? String(d.icon).trim() : '',
+      }))
+      .filter((d) => d.name);
+  }
+
+  if (contactInfo && typeof contactInfo === 'object') {
+    if (contactInfo.mapEmbedUrl) {
+      const url = String(contactInfo.mapEmbedUrl).trim();
+      if (url && !/^https:\/\/www\.google\.com\/maps\/embed/i.test(url)) {
+        return sendError(res, 'Google Maps embed URL must start with https://www.google.com/maps/embed', null, 400);
+      }
+    }
+
+    settings.contactInfo = {
+      companyName: contactInfo.companyName !== undefined ? String(contactInfo.companyName).trim() : settings.contactInfo?.companyName,
+      address: contactInfo.address !== undefined ? String(contactInfo.address).trim() : settings.contactInfo?.address,
+      email: contactInfo.email !== undefined ? String(contactInfo.email).trim() : settings.contactInfo?.email,
+      phone: contactInfo.phone !== undefined ? String(contactInfo.phone).trim() : settings.contactInfo?.phone,
+      supportHours: contactInfo.supportHours !== undefined ? String(contactInfo.supportHours).trim() : settings.contactInfo?.supportHours,
+      mapEmbedUrl: contactInfo.mapEmbedUrl !== undefined ? String(contactInfo.mapEmbedUrl).trim() : settings.contactInfo?.mapEmbedUrl,
+      organizers: Array.isArray(contactInfo.organizers)
+        ? contactInfo.organizers
+            .map((org, idx) => ({
+              name: String(org.name || '').trim(),
+              role: String(org.role || '').trim(),
+              email: org.email ? String(org.email).trim().toLowerCase() : '',
+              phone: org.phone ? String(org.phone).trim() : '',
+              order: typeof org.order === 'number' ? org.order : idx,
+            }))
+            .filter((org) => org.name && org.role)
+        : settings.contactInfo?.organizers || [],
+      socialLinks: Array.isArray(contactInfo.socialLinks)
+        ? contactInfo.socialLinks.map((s) => ({
+            platform: String(s.platform || '').trim(),
+            url: String(s.url || '').trim(),
+          })).filter((s) => s.platform && s.url)
+        : settings.contactInfo?.socialLinks || [],
+    };
+  }
+
+  if (Array.isArray(importantDates)) {
+    settings.importantDates = importantDates
+      .map((d) => ({
+        label: String(d.label || '').trim(),
+        date: d.date ? new Date(d.date) : null,
+      }))
+      .filter((d) => d.label && d.date);
+  }
+
+  if (Array.isArray(prizes)) {
+    settings.prizes = prizes
+      .map((p) => ({
+        position: String(p.position || '').trim(),
+        reward: String(p.reward || '').trim(),
+      }))
+      .filter((p) => p.position);
+  }
+
+  if (Array.isArray(teamRules)) {
+    settings.teamRules = teamRules.map((r) => String(r).trim()).filter(Boolean);
+  }
+
+  await settings.save();
+
+  return sendSuccess(res, 'Hackathon public content updated successfully.', {
+    eventName: settings.eventName,
+    tagline: settings.tagline,
+    organizer: settings.organizer,
+    aboutText: settings.aboutText,
+    aboutObjectives: settings.aboutObjectives,
+    organizerDetails: settings.organizerDetails,
+    domains: settings.domains,
+    contactInfo: settings.contactInfo,
+    importantDates: settings.importantDates,
+    prizes: settings.prizes,
+    teamRules: settings.teamRules,
+  });
+});
+
+/**
+ * @desc    Update independent homepage countdown timer
+ *          Field-specific update decoupled from submission cutoff deadlines.
+ * @route   PUT /api/settings/countdown
+ * @access  Auth (Admin)
+ */
+const updateCountdownTarget = asyncHandler(async (req, res) => {
+  const { title, targetDate, isEnabled, fallbackMessage } = req.body;
+
+  let settings = await HackathonSettings.findOne({ key: 'default' });
+  if (!settings) {
+    settings = await HackathonSettings.create({ key: 'default' });
+  }
+
+  settings.countdownTarget = {
+    title: title !== undefined ? String(title).trim() : settings.countdownTarget?.title || 'Hackathon Grand Launch',
+    targetDate: targetDate ? new Date(targetDate) : null,
+    isEnabled: isEnabled !== undefined ? Boolean(isEnabled) : true,
+    fallbackMessage: fallbackMessage !== undefined ? String(fallbackMessage).trim() : settings.countdownTarget?.fallbackMessage || 'Registrations Open',
+  };
+
+  await settings.save();
+
+  return sendSuccess(res, 'Countdown target updated successfully.', {
+    countdownTarget: settings.countdownTarget,
+  });
+});
+
+/**
+ * @desc    Update guidelines list items with CRUD and reordering
+ * @route   PUT /api/settings/guidelines-items
+ * @access  Auth (Admin)
+ */
+const updateGuidelinesItems = asyncHandler(async (req, res) => {
+  const { guidelines } = req.body;
+
+  if (!Array.isArray(guidelines)) {
+    return sendError(res, 'Guidelines must be an array of guideline items.', null, 400);
+  }
+
+  let settings = await HackathonSettings.findOne({ key: 'default' });
+  if (!settings) {
+    settings = await HackathonSettings.create({ key: 'default' });
+  }
+
+  settings.guidelines = guidelines
+    .map((g, idx) => ({
+      title: String(g.title || '').trim(),
+      content: String(g.content || '').trim(),
+      category: ['General', 'Eligibility', 'Submission', 'Evaluation', 'Code of Conduct'].includes(g.category)
+        ? g.category
+        : 'General',
+      order: typeof g.order === 'number' ? g.order : idx,
+      isPublished: g.isPublished !== undefined ? Boolean(g.isPublished) : true,
+    }))
+    .filter((g) => g.title && g.content)
+    .sort((a, b) => a.order - b.order)
+    .map((g, idx) => ({ ...g, order: idx }));
+
+  await settings.save();
+
+  return sendSuccess(res, 'Guidelines list updated successfully.', {
+    guidelines: settings.guidelines,
+  });
+});
+
+/**
+ * @desc    Update FAQs list items with CRUD and reordering
+ * @route   PUT /api/settings/faqs
+ * @access  Auth (Admin)
+ */
+const updateFaqs = asyncHandler(async (req, res) => {
+  const { faqs } = req.body;
+
+  if (!Array.isArray(faqs)) {
+    return sendError(res, 'FAQs must be an array of FAQ items.', null, 400);
+  }
+
+  let settings = await HackathonSettings.findOne({ key: 'default' });
+  if (!settings) {
+    settings = await HackathonSettings.create({ key: 'default' });
+  }
+
+  settings.faqs = faqs
+    .map((f, idx) => ({
+      question: String(f.question || '').trim(),
+      answer: String(f.answer || '').trim(),
+      category: ['General', 'Registration', 'Eligibility', 'Submissions', 'Payments & Rounds', 'Logistics'].includes(f.category)
+        ? f.category
+        : 'General',
+      order: typeof f.order === 'number' ? f.order : idx,
+      isPublished: f.isPublished !== undefined ? Boolean(f.isPublished) : true,
+    }))
+    .filter((f) => f.question && f.answer)
+    .sort((a, b) => a.order - b.order)
+    .map((f, idx) => ({ ...f, order: idx }));
+
+  await settings.save();
+
+  return sendSuccess(res, 'FAQs list updated successfully.', {
+    faqs: settings.faqs,
+  });
+});
+
 module.exports = {
   getPublicSettings,
+  getAdminSettings,
+  updateSettingsContent,
+  updateCountdownTarget,
+  updateGuidelinesItems,
+  updateFaqs,
   uploadPaymentQr,
   streamPaymentQr,
   updateRound3Venue,

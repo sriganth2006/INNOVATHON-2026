@@ -73,18 +73,19 @@ export default function ResultsPage() {
           <Link to="/" className="flex items-center space-x-3 text-indigo-600 font-extrabold text-xl tracking-tight">
             <span>INNOVATHON 2026</span>
           </Link>
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2 sm:space-x-4">
             <Link
               to="/login"
-              className="text-sm font-semibold text-slate-600 hover:text-indigo-600 transition"
+              className="hidden sm:inline-block text-sm font-semibold text-slate-600 hover:text-indigo-600 transition"
             >
               Sign In
             </Link>
             <Link
               to="/apply"
-              className="text-sm font-semibold bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 shadow-sm transition"
+              className="text-xs sm:text-sm font-semibold bg-indigo-600 text-white px-3 sm:px-4 py-2 rounded-lg hover:bg-indigo-700 shadow-sm transition"
             >
-              Student Portal
+              <span className="sm:hidden">Portal</span>
+              <span className="hidden sm:inline">Student Portal</span>
             </Link>
           </div>
         </div>

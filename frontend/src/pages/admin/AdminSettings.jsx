@@ -1,9 +1,11 @@
 /**
- * AdminSettings.jsx — Admin configuration page for INNOVATHON 2026:
- * - Guidelines PDF management (Upload custom PDF, Download, Revert to dynamic auto-generated)
- * - Submission Instructions per round
- * - Hackathon Payment & Fee Rules
- * - Executive PDF Reports generator
+ * AdminSettings.jsx — Comprehensive Admin configuration center for INNOVATHON 2026:
+ * - Tab 1: Guidelines PDF & Reports (Preserved Phase 8)
+ * - Tab 2: Submission Instructions & Payment Rules (Preserved Phase 8)
+ * - Tab 3: Event Identity & About (Editable aboutText, objectives, organizer details)
+ * - Tab 4: Countdown & Schedule (Independent countdownTarget)
+ * - Tab 5: Guidelines & FAQs Manager (Interactive CRUD and Up/Down reordering)
+ * - Tab 6: Domains & Contact Information (4 domains, contactInfo, support hours, organizers)
  */
 
 import React, { useState, useEffect } from 'react';
@@ -21,19 +23,30 @@ import {
   Calendar,
   DollarSign,
   ShieldAlert,
+  Layers,
+  Clock,
+  HelpCircle,
+  Phone,
+  ArrowUp,
+  ArrowDown,
+  Edit2,
+  X,
+  Target,
 } from 'lucide-react';
 import settingsService from '../../services/settingsService';
 import { downloadSummaryReport } from '../../services/exportService';
 
 export default function AdminSettings() {
+  const [activeTab, setActiveTab] = useState('pdf_reports');
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState(null);
+
+  // ── Preserved Phase 8 State ────────────────────────────────────────────────
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [revertingPdf, setRevertingPdf] = useState(false);
   const [savingRules, setSavingRules] = useState(false);
   const [generatingReport, setGeneratingReport] = useState(null);
 
-  // Instructions & Rules Form State
   const [instructions, setInstructions] = useState({
     round1: '',
     round2: '',
@@ -42,22 +55,142 @@ export default function AdminSettings() {
   const [paymentRules, setPaymentRules] = useState([]);
   const [newRule, setNewRule] = useState('');
 
+  // ── Phase 9 Identity & About State ─────────────────────────────────────────
+  const [identityForm, setIdentityForm] = useState({
+    eventName: '',
+    tagline: '',
+    organizer: '',
+    aboutText: '',
+  });
+  const [objectives, setObjectives] = useState([]);
+  const [newObjective, setNewObjective] = useState({ title: '', description: '', icon: 'Target' });
+  const [organizerDetails, setOrganizerDetails] = useState({
+    collegeName: '',
+    department: '',
+    partnerCompany: '',
+    collaborationSummary: '',
+  });
+  const [savingIdentity, setSavingIdentity] = useState(false);
+
+  // ── Phase 9 Countdown State ────────────────────────────────────────────────
+  const [countdownForm, setCountdownForm] = useState({
+    title: '',
+    targetDate: '',
+    isEnabled: true,
+    fallbackMessage: '',
+  });
+  const [savingCountdown, setSavingCountdown] = useState(false);
+
+  // ── Phase 9 Guidelines State ───────────────────────────────────────────────
+  const [guidelinesList, setGuidelinesList] = useState([]);
+  const [newGuideline, setNewGuideline] = useState({
+    title: '',
+    category: 'General',
+    content: '',
+    isPublished: true,
+  });
+  const [savingGuidelines, setSavingGuidelines] = useState(false);
+
+  // ── Phase 9 FAQs State ─────────────────────────────────────────────────────
+  const [faqsList, setFaqsList] = useState([]);
+  const [newFaq, setNewFaq] = useState({
+    question: '',
+    category: 'General',
+    answer: '',
+    isPublished: true,
+  });
+  const [savingFaqs, setSavingFaqs] = useState(false);
+
+  // ── Phase 9 Domains & Contact State ────────────────────────────────────────
+  const [domainsList, setDomainsList] = useState([]);
+  const [contactForm, setContactForm] = useState({
+    companyName: '',
+    address: '',
+    email: '',
+    phone: '',
+    supportHours: '',
+    mapEmbedUrl: '',
+  });
+  const [organizersList, setOrganizersList] = useState([]);
+  const [newOrganizer, setNewOrganizer] = useState({
+    name: '',
+    role: '',
+    email: '',
+    phone: '',
+  });
+  const [savingContact, setSavingContact] = useState(false);
+
+  // ── Data Fetching ──────────────────────────────────────────────────────────
   const fetchSettings = async () => {
     setLoading(true);
     try {
-      const res = await settingsService.getPublicSettings();
+      // Use getAdminSettings to fetch complete document with unpublished items
+      const res = await settingsService.getAdminSettings();
       if (res.success && res.data) {
-        setSettings(res.data);
-        if (res.data.submissionInstructions) {
+        const d = res.data;
+        setSettings(d);
+
+        // Populate Phase 8 Preserved state
+        if (d.submissionInstructions) {
           setInstructions({
-            round1: res.data.submissionInstructions.round1 || '',
-            round2: res.data.submissionInstructions.round2 || '',
-            round3: res.data.submissionInstructions.round3 || '',
+            round1: d.submissionInstructions.round1 || '',
+            round2: d.submissionInstructions.round2 || '',
+            round3: d.submissionInstructions.round3 || '',
           });
         }
-        if (Array.isArray(res.data.paymentRules)) {
-          setPaymentRules(res.data.paymentRules);
+        if (Array.isArray(d.paymentRules)) {
+          setPaymentRules(d.paymentRules);
         }
+
+        // Populate Phase 9 Identity & About
+        setIdentityForm({
+          eventName: d.eventName || '',
+          tagline: d.tagline || '',
+          organizer: d.organizer || '',
+          aboutText: d.aboutText || '',
+        });
+        setObjectives(Array.isArray(d.aboutObjectives) ? d.aboutObjectives : []);
+        setOrganizerDetails(
+          d.organizerDetails || {
+            collegeName: '',
+            department: '',
+            partnerCompany: '',
+            collaborationSummary: '',
+          }
+        );
+
+        // Populate Phase 9 Countdown
+        const cd = d.countdownTarget || {};
+        let formattedDate = '';
+        if (cd.targetDate) {
+          const dt = new Date(cd.targetDate);
+          if (!isNaN(dt.getTime())) {
+            formattedDate = dt.toISOString().slice(0, 16);
+          }
+        }
+        setCountdownForm({
+          title: cd.title || 'Hackathon Grand Launch',
+          targetDate: formattedDate,
+          isEnabled: cd.isEnabled !== false,
+          fallbackMessage: cd.fallbackMessage || 'Registrations Open',
+        });
+
+        // Populate Phase 9 Guidelines & FAQs
+        setGuidelinesList(Array.isArray(d.guidelines) ? d.guidelines : []);
+        setFaqsList(Array.isArray(d.faqs) ? d.faqs : []);
+
+        // Populate Phase 9 Domains & Contact
+        setDomainsList(Array.isArray(d.domains) ? d.domains : []);
+        const ci = d.contactInfo || {};
+        setContactForm({
+          companyName: ci.companyName || '',
+          address: ci.address || '',
+          email: ci.email || '',
+          phone: ci.phone || '',
+          supportHours: ci.supportHours || '',
+          mapEmbedUrl: ci.mapEmbedUrl || '',
+        });
+        setOrganizersList(Array.isArray(ci.organizers) ? ci.organizers : []);
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to load hackathon settings.');
@@ -70,7 +203,7 @@ export default function AdminSettings() {
     fetchSettings();
   }, []);
 
-  // Upload Custom Guidelines PDF
+  // ── Preserved Phase 8 Handlers ─────────────────────────────────────────────
   const handlePdfUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -102,9 +235,12 @@ export default function AdminSettings() {
     }
   };
 
-  // Revert to Dynamic Auto-Generated Guidelines
   const handleRevertPdf = async () => {
-    if (!window.confirm('Are you sure you want to remove the custom guidelines PDF and revert to the dynamic auto-generated guidelines?')) {
+    if (
+      !window.confirm(
+        'Are you sure you want to remove the custom guidelines PDF and revert to the dynamic auto-generated guidelines?'
+      )
+    ) {
       return;
     }
 
@@ -122,7 +258,6 @@ export default function AdminSettings() {
     }
   };
 
-  // Save Submission Instructions & Payment Rules
   const handleSaveRules = async () => {
     setSavingRules(true);
     try {
@@ -141,19 +276,16 @@ export default function AdminSettings() {
     }
   };
 
-  // Add a new payment rule
   const handleAddRule = () => {
     if (!newRule.trim()) return;
     setPaymentRules([...paymentRules, newRule.trim()]);
     setNewRule('');
   };
 
-  // Remove a payment rule
   const handleRemoveRule = (index) => {
     setPaymentRules(paymentRules.filter((_, i) => i !== index));
   };
 
-  // Generate Executive Summary Report
   const handleDownloadReport = async (reportType) => {
     setGeneratingReport(reportType);
     try {
@@ -164,6 +296,214 @@ export default function AdminSettings() {
     } finally {
       setGeneratingReport(null);
     }
+  };
+
+  // ── Phase 9 Handlers: Identity & About ─────────────────────────────────────
+  const handleSaveIdentity = async () => {
+    setSavingIdentity(true);
+    try {
+      const res = await settingsService.updateSettingsContent({
+        eventName: identityForm.eventName,
+        tagline: identityForm.tagline,
+        organizer: identityForm.organizer,
+        aboutText: identityForm.aboutText,
+        aboutObjectives: objectives,
+        organizerDetails,
+      });
+      if (res.success) {
+        toast.success('Event identity and About details updated successfully!');
+        fetchSettings();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update identity.');
+    } finally {
+      setSavingIdentity(false);
+    }
+  };
+
+  const handleAddObjective = () => {
+    if (!newObjective.title.trim() || !newObjective.description.trim()) {
+      toast.error('Title and description are required for an objective.');
+      return;
+    }
+    setObjectives([
+      ...objectives,
+      {
+        title: newObjective.title.trim(),
+        description: newObjective.description.trim(),
+        icon: newObjective.icon || 'Target',
+        order: objectives.length,
+      },
+    ]);
+    setNewObjective({ title: '', description: '', icon: 'Target' });
+  };
+
+  const handleRemoveObjective = (index) => {
+    setObjectives(objectives.filter((_, i) => i !== index));
+  };
+
+  // ── Phase 9 Handlers: Countdown Timer ──────────────────────────────────────
+  const handleSaveCountdown = async () => {
+    setSavingCountdown(true);
+    try {
+      const res = await settingsService.updateCountdownTarget({
+        title: countdownForm.title,
+        targetDate: countdownForm.targetDate ? new Date(countdownForm.targetDate) : null,
+        isEnabled: countdownForm.isEnabled,
+        fallbackMessage: countdownForm.fallbackMessage,
+      });
+      if (res.success) {
+        toast.success('Countdown target updated successfully.');
+        fetchSettings();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update countdown.');
+    } finally {
+      setSavingCountdown(false);
+    }
+  };
+
+  // ── Phase 9 Handlers: Guidelines Manager ───────────────────────────────────
+  const moveGuideline = (index, direction) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= guidelinesList.length) return;
+    const updated = [...guidelinesList];
+    const temp = updated[index];
+    updated[index] = updated[targetIdx];
+    updated[targetIdx] = temp;
+    // Normalize order
+    setGuidelinesList(updated.map((g, idx) => ({ ...g, order: idx })));
+  };
+
+  const handleAddGuideline = () => {
+    if (!newGuideline.title.trim() || !newGuideline.content.trim()) {
+      toast.error('Guideline title and content are required.');
+      return;
+    }
+    setGuidelinesList([
+      ...guidelinesList,
+      {
+        title: newGuideline.title.trim(),
+        category: newGuideline.category,
+        content: newGuideline.content.trim(),
+        order: guidelinesList.length,
+        isPublished: true,
+      },
+    ]);
+    setNewGuideline({ title: '', category: 'General', content: '', isPublished: true });
+  };
+
+  const handleRemoveGuideline = (index) => {
+    setGuidelinesList(
+      guidelinesList.filter((_, i) => i !== index).map((g, idx) => ({ ...g, order: idx }))
+    );
+  };
+
+  const handleSaveGuidelines = async () => {
+    setSavingGuidelines(true);
+    try {
+      const res = await settingsService.updateGuidelinesItems(guidelinesList);
+      if (res.success) {
+        toast.success('Guidelines list updated successfully.');
+        fetchSettings();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update guidelines.');
+    } finally {
+      setSavingGuidelines(false);
+    }
+  };
+
+  // ── Phase 9 Handlers: FAQs Manager ─────────────────────────────────────────
+  const moveFaq = (index, direction) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= faqsList.length) return;
+    const updated = [...faqsList];
+    const temp = updated[index];
+    updated[index] = updated[targetIdx];
+    updated[targetIdx] = temp;
+    setFaqsList(updated.map((f, idx) => ({ ...f, order: idx })));
+  };
+
+  const handleAddFaq = () => {
+    if (!newFaq.question.trim() || !newFaq.answer.trim()) {
+      toast.error('FAQ question and answer are required.');
+      return;
+    }
+    setFaqsList([
+      ...faqsList,
+      {
+        question: newFaq.question.trim(),
+        category: newFaq.category,
+        answer: newFaq.answer.trim(),
+        order: faqsList.length,
+        isPublished: true,
+      },
+    ]);
+    setNewFaq({ question: '', category: 'General', answer: '', isPublished: true });
+  };
+
+  const handleRemoveFaq = (index) => {
+    setFaqsList(faqsList.filter((_, i) => i !== index).map((f, idx) => ({ ...f, order: idx })));
+  };
+
+  const handleSaveFaqs = async () => {
+    setSavingFaqs(true);
+    try {
+      const res = await settingsService.updateFaqs(faqsList);
+      if (res.success) {
+        toast.success('FAQs list updated successfully.');
+        fetchSettings();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update FAQs.');
+    } finally {
+      setSavingFaqs(false);
+    }
+  };
+
+  // ── Phase 9 Handlers: Domains & Contact ────────────────────────────────────
+  const handleSaveContactAndDomains = async () => {
+    setSavingContact(true);
+    try {
+      const res = await settingsService.updateSettingsContent({
+        domains: domainsList,
+        contactInfo: {
+          ...contactForm,
+          organizers: organizersList,
+        },
+      });
+      if (res.success) {
+        toast.success('Domains and contact information updated successfully.');
+        fetchSettings();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update contact info.');
+    } finally {
+      setSavingContact(false);
+    }
+  };
+
+  const handleAddOrganizer = () => {
+    if (!newOrganizer.name.trim() || !newOrganizer.role.trim()) {
+      toast.error('Organizer name and role are required.');
+      return;
+    }
+    setOrganizersList([
+      ...organizersList,
+      {
+        name: newOrganizer.name.trim(),
+        role: newOrganizer.role.trim(),
+        email: newOrganizer.email.trim(),
+        phone: newOrganizer.phone.trim(),
+        order: organizersList.length,
+      },
+    ]);
+    setNewOrganizer({ name: '', role: '', email: '', phone: '' });
+  };
+
+  const handleRemoveOrganizer = (index) => {
+    setOrganizersList(organizersList.filter((_, i) => i !== index));
   };
 
   if (loading) {
@@ -178,274 +518,1157 @@ export default function AdminSettings() {
   const hasCustom = meta.hasCustomGuidelines;
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
-      {/* Page Header */}
+    <div className="space-y-6 max-w-6xl mx-auto pb-16">
+      {/* ── Page Header ──────────────────────────────────────────────────────── */}
       <div>
-        <h1 className="text-2xl font-bold text-white tracking-tight">Hackathon Settings & Guidelines</h1>
+        <h1 className="text-2xl font-bold text-white tracking-tight">Hackathon Settings &amp; Content</h1>
         <p className="text-sm text-slate-400 mt-1">
-          Configure event guidelines, customize the participant booklet, update submission rules, and generate executive PDF summaries.
+          Configure public portal content, guidelines booklet, countdown timer, FAQs, and executive PDF reports.
         </p>
       </div>
 
-      {/* Grid: Guidelines PDF + Executive Summary Reports */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Guidelines PDF Management Card */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-400" />
-                <h2 className="text-lg font-semibold text-white">Official Guidelines Document</h2>
-              </div>
-              <span
-                className={`text-xs px-2.5 py-1 rounded-full font-medium ${
-                  hasCustom
-                    ? 'bg-purple-950/80 text-purple-300 border border-purple-800/80'
-                    : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/80'
-                }`}
-              >
-                {hasCustom ? 'Custom PDF Active' : 'Dynamic Auto-Generated (Default)'}
-              </span>
-            </div>
+      {/* ── Tabbed Navigation ────────────────────────────────────────────────── */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
+        <button
+          onClick={() => setActiveTab('pdf_reports')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+            activeTab === 'pdf_reports'
+              ? 'bg-indigo-600 text-white shadow-md'
+              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          <span>Guidelines PDF &amp; Reports</span>
+        </button>
 
-            <p className="text-xs text-slate-400 mt-2">
-              Participants and visitors can download the official INNOVATHON 2026 guidelines. You can either use the real-time dynamic PDF compiled from system settings or upload a custom-designed PDF booklet.
-            </p>
+        <button
+          onClick={() => setActiveTab('rules_instructions')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+            activeTab === 'rules_instructions'
+              ? 'bg-indigo-600 text-white shadow-md'
+              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+          }`}
+        >
+          <DollarSign className="w-4 h-4" />
+          <span>Submission &amp; Payment Rules</span>
+        </button>
 
-            {/* Custom PDF Metadata (if uploaded) */}
-            {hasCustom && (
-              <div className="mt-4 p-3 bg-slate-950/50 border border-slate-800 rounded-lg text-xs space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">File Name:</span>
-                  <span className="text-slate-200 font-mono truncate max-w-[200px]">{meta.originalName}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">File Size:</span>
-                  <span className="text-slate-200">{meta.fileSize ? `${(meta.fileSize / 1024).toFixed(1)} KB` : '-'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Uploaded At:</span>
-                  <span className="text-slate-200">{meta.uploadedAt ? new Date(meta.uploadedAt).toLocaleString('en-IN') : '-'}</span>
-                </div>
-              </div>
-            )}
-          </div>
+        <button
+          onClick={() => setActiveTab('identity_about')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+            activeTab === 'identity_about'
+              ? 'bg-indigo-600 text-white shadow-md'
+              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+          }`}
+        >
+          <Target className="w-4 h-4" />
+          <span>Identity &amp; About Editor</span>
+        </button>
 
-          {/* Action Controls */}
-          <div className="mt-6 pt-4 border-t border-slate-800/80 flex flex-wrap items-center gap-3">
-            {/* Download Link */}
-            <a
-              href={settingsService.getGuidelinesDownloadUrl()}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg text-white bg-indigo-600 hover:bg-indigo-500 transition shadow-sm"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Download Active PDF</span>
-            </a>
+        <button
+          onClick={() => setActiveTab('countdown_schedule')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+            activeTab === 'countdown_schedule'
+              ? 'bg-indigo-600 text-white shadow-md'
+              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+          }`}
+        >
+          <Clock className="w-4 h-4" />
+          <span>Countdown Timer</span>
+        </button>
 
-            {/* Upload Custom Button */}
-            <label className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg text-slate-200 bg-slate-800 hover:bg-slate-700 transition cursor-pointer border border-slate-700">
-              <Upload className="w-3.5 h-3.5 text-indigo-400" />
-              <span>{uploadingPdf ? 'Uploading...' : 'Upload Custom PDF'}</span>
-              <input
-                type="file"
-                accept=".pdf,application/pdf"
-                className="hidden"
-                onChange={handlePdfUpload}
-                disabled={uploadingPdf}
-              />
-            </label>
+        <button
+          onClick={() => setActiveTab('guidelines_faqs')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+            activeTab === 'guidelines_faqs'
+              ? 'bg-indigo-600 text-white shadow-md'
+              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+          }`}
+        >
+          <HelpCircle className="w-4 h-4" />
+          <span>Guidelines &amp; FAQs Manager</span>
+        </button>
 
-            {/* Revert Button (only if custom is active) */}
-            {hasCustom && (
-              <button
-                type="button"
-                onClick={handleRevertPdf}
-                disabled={revertingPdf}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg text-rose-300 bg-rose-950/60 border border-rose-800/80 hover:bg-rose-900/60 transition"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{revertingPdf ? 'Reverting...' : 'Revert to Auto-Generated'}</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Executive Summary PDF Reports Card */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-emerald-400" />
-              <h2 className="text-lg font-semibold text-white">Executive PDF Reports</h2>
-            </div>
-            <p className="text-xs text-slate-400 mt-2">
-              Generate formatted multi-page PDF summary booklets with running headers, accreditation, and Page X of Y footers for institutional review.
-            </p>
-
-            <div className="mt-4 space-y-2.5">
-              {/* Submissions Summary */}
-              <div className="p-3 bg-slate-950/50 border border-slate-800 rounded-lg flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-medium text-slate-200">Submissions & Review Summary</div>
-                  <div className="text-[11px] text-slate-400">Round 1 concepts vs Round 2 technical proposals</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadReport('submissions-summary')}
-                  disabled={!!generatingReport}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded text-indigo-300 bg-indigo-950/60 border border-indigo-800 hover:bg-indigo-900/60 transition"
-                >
-                  <Download className="w-3 h-3" />
-                  <span>{generatingReport === 'submissions-summary' ? 'Exporting...' : 'PDF'}</span>
-                </button>
-              </div>
-
-              {/* Payments Summary */}
-              <div className="p-3 bg-slate-950/50 border border-slate-800 rounded-lg flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-medium text-slate-200">Financial Revenue & Payments Ledger</div>
-                  <div className="text-[11px] text-slate-400">Verified collections, UTR logs & fee totals</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadReport('payments-summary')}
-                  disabled={!!generatingReport}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded text-emerald-300 bg-emerald-950/60 border border-emerald-800 hover:bg-emerald-900/60 transition"
-                >
-                  <Download className="w-3 h-3" />
-                  <span>{generatingReport === 'payments-summary' ? 'Exporting...' : 'PDF'}</span>
-                </button>
-              </div>
-
-              {/* Finalists Summary */}
-              <div className="p-3 bg-slate-950/50 border border-slate-800 rounded-lg flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-medium text-slate-200">Grand Finale Finalists & Laureates</div>
-                  <div className="text-[11px] text-slate-400">Round 3 qualifiers, award distinctions & ranks</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadReport('finalists-summary')}
-                  disabled={!!generatingReport}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded text-amber-300 bg-amber-950/60 border border-amber-800 hover:bg-amber-900/60 transition"
-                >
-                  <Download className="w-3 h-3" />
-                  <span>{generatingReport === 'finalists-summary' ? 'Exporting...' : 'PDF'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <button
+          onClick={() => setActiveTab('domains_contact')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+            activeTab === 'domains_contact'
+              ? 'bg-indigo-600 text-white shadow-md'
+              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+          }`}
+        >
+          <Phone className="w-4 h-4" />
+          <span>Domains &amp; Contact Info</span>
+        </button>
       </div>
 
-      {/* Rules & Submission Instructions Editor */}
-      <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm space-y-6">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-          <div>
-            <h2 className="text-lg font-semibold text-white">Guidelines Content & Submission Rules</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              These instructions and rules are automatically rendered in the dynamic Guidelines PDF and shown to participants.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleSaveRules}
-            disabled={savingRules}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg text-white bg-indigo-600 hover:bg-indigo-500 transition shadow-sm disabled:opacity-50"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>{savingRules ? 'Saving Changes...' : 'Save All Rules'}</span>
-          </button>
-        </div>
-
-        {/* Round Submission Instructions */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-300">Round 1 Submission Instructions</label>
-            <textarea
-              rows={4}
-              value={instructions.round1}
-              onChange={(e) => setInstructions({ ...instructions, round1: e.target.value })}
-              className="w-full bg-slate-950/60 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-              placeholder="e.g. Submit an abstract concept paper or Google Drive link..."
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-300">Round 2 Submission Instructions</label>
-            <textarea
-              rows={4}
-              value={instructions.round2}
-              onChange={(e) => setInstructions({ ...instructions, round2: e.target.value })}
-              className="w-full bg-slate-950/60 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-              placeholder="e.g. Submit technical architecture, GitHub repository link, and demo video..."
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-300">Round 3 Grand Finale Instructions</label>
-            <textarea
-              rows={4}
-              value={instructions.round3}
-              onChange={(e) => setInstructions({ ...instructions, round3: e.target.value })}
-              className="w-full bg-slate-950/60 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-              placeholder="e.g. 24-hour on-campus development sprint at SRIT. Bring personal hardware..."
-            />
-          </div>
-        </div>
-
-        {/* Payment Rules List Editor */}
-        <div className="space-y-3 pt-4 border-t border-slate-800/80">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-medium text-slate-300">Hackathon Payment & Fee Rules (Bullet List)</label>
-            <span className="text-[11px] text-slate-500">{paymentRules.length} active rules</span>
-          </div>
-
-          {/* List of active rules */}
-          <div className="space-y-2">
-            {paymentRules.map((rule, idx) => (
-              <div
-                key={idx}
-                className="flex items-start justify-between gap-3 p-2.5 bg-slate-950/40 border border-slate-800/80 rounded-lg text-xs text-slate-200"
-              >
-                <div className="flex items-start gap-2">
-                  <span className="text-indigo-400 font-semibold">•</span>
-                  <span>{rule}</span>
+      {/* ── TAB 1: Guidelines PDF & Reports (Preserved Phase 8) ──────────────── */}
+      {activeTab === 'pdf_reports' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Guidelines PDF Management Card */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-indigo-400" />
+                  <h2 className="text-lg font-semibold text-white">Official Guidelines Document</h2>
                 </div>
+                <span
+                  className={`text-xs px-2.5 py-1 rounded-full font-medium ${
+                    hasCustom
+                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                      : 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
+                  }`}
+                >
+                  {hasCustom ? 'Custom PDF Active' : 'Dynamic Auto-Generated'}
+                </span>
+              </div>
+
+              <p className="text-xs text-slate-400 mt-2">
+                This document is served to participants via the public &quot;Download Guidelines PDF&quot; button. You can upload an official PDF brochure or rely on the system&apos;s auto-generated PDF.
+              </p>
+
+              {/* Status info */}
+              <div className="mt-5 p-4 rounded-lg bg-slate-800/50 border border-slate-700/50 space-y-2 text-xs">
+                {hasCustom ? (
+                  <>
+                    <div className="flex items-center gap-2 text-emerald-400 font-medium">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Custom document uploaded and active</span>
+                    </div>
+                    <div className="text-slate-300">
+                      <span className="text-slate-400">File: </span>
+                      <strong className="text-white">{meta.originalName || 'guidelines.pdf'}</strong>
+                    </div>
+                    {meta.fileSize && (
+                      <div className="text-slate-300">
+                        <span className="text-slate-400">Size: </span>
+                        {(meta.fileSize / 1024).toFixed(1)} KB
+                      </div>
+                    )}
+                    {meta.uploadedAt && (
+                      <div className="text-slate-300">
+                        <span className="text-slate-400">Uploaded: </span>
+                        {new Date(meta.uploadedAt).toLocaleString()}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="flex items-start gap-2 text-slate-300">
+                    <CheckCircle2 className="w-4 h-4 text-indigo-400 mt-0.5 shrink-0" />
+                    <div>
+                      <span className="font-medium text-white">Auto-generated PDF active:</span>
+                      <p className="text-slate-400 mt-0.5">
+                        Generated on-the-fly using the latest event details, rules, domains, rounds, prizes, and submission instructions from settings.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="mt-6 pt-4 border-t border-slate-800 flex flex-wrap items-center gap-3">
+              <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition shadow-sm">
+                <Upload className="w-4 h-4" />
+                <span>{uploadingPdf ? 'Uploading...' : 'Upload Custom PDF'}</span>
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  onChange={handlePdfUpload}
+                  disabled={uploadingPdf}
+                  className="hidden"
+                />
+              </label>
+
+              <a
+                href={settingsService.getGuidelinesDownloadUrl()}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-medium border border-slate-700 transition"
+              >
+                <Download className="w-4 h-4" />
+                <span>Preview Current PDF</span>
+              </a>
+
+              {hasCustom && (
                 <button
                   type="button"
-                  onClick={() => handleRemoveRule(idx)}
-                  className="text-slate-500 hover:text-rose-400 transition"
-                  title="Remove rule"
+                  onClick={handleRevertPdf}
+                  disabled={revertingPdf}
+                  className="inline-flex items-center gap-2 px-3 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 rounded-lg text-xs font-medium transition ml-auto"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-4 h-4" />
+                  <span>{revertingPdf ? 'Reverting...' : 'Revert to Auto-Generated'}</span>
                 </button>
-              </div>
-            ))}
+              )}
+            </div>
           </div>
 
-          {/* Add new rule input */}
-          <div className="flex items-center gap-2 pt-2">
-            <input
-              type="text"
-              value={newRule}
-              onChange={(e) => setNewRule(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddRule())}
-              placeholder="Type a new payment rule and press Add or Enter..."
-              className="flex-1 bg-slate-950/60 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-            />
+          {/* Executive Summary Reports Card */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-indigo-400" />
+                <h2 className="text-lg font-semibold text-white">Executive PDF Reports</h2>
+              </div>
+              <p className="text-xs text-slate-400 mt-2">
+                Generate and download comprehensive, branded executive reports summarizing multi-round hackathon metrics, shortlisted teams, and financial audits.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                <button
+                  onClick={() => handleDownloadReport('students')}
+                  disabled={!!generatingReport}
+                  className="p-3 bg-slate-800/40 hover:bg-slate-800 border border-slate-700/60 rounded-lg text-left text-xs transition"
+                >
+                  <div className="font-semibold text-white">Student Enrollment</div>
+                  <div className="text-slate-400 text-[11px] mt-0.5">Full student demographic summary</div>
+                </button>
+
+                <button
+                  onClick={() => handleDownloadReport('teams')}
+                  disabled={!!generatingReport}
+                  className="p-3 bg-slate-800/40 hover:bg-slate-800 border border-slate-700/60 rounded-lg text-left text-xs transition"
+                >
+                  <div className="font-semibold text-white">Team Rosters</div>
+                  <div className="text-slate-400 text-[11px] mt-0.5">Teams, leaders &amp; assigned mentors</div>
+                </button>
+
+                <button
+                  onClick={() => handleDownloadReport('round1')}
+                  disabled={!!generatingReport}
+                  className="p-3 bg-slate-800/40 hover:bg-slate-800 border border-slate-700/60 rounded-lg text-left text-xs transition"
+                >
+                  <div className="font-semibold text-white">Round 1 Summary</div>
+                  <div className="text-slate-400 text-[11px] mt-0.5">Idea concept submissions status</div>
+                </button>
+
+                <button
+                  onClick={() => handleDownloadReport('round2')}
+                  disabled={!!generatingReport}
+                  className="p-3 bg-slate-800/40 hover:bg-slate-800 border border-slate-700/60 rounded-lg text-left text-xs transition"
+                >
+                  <div className="font-semibold text-white">Round 2 Prototype</div>
+                  <div className="text-slate-400 text-[11px] mt-0.5">Architecture &amp; prototype audit</div>
+                </button>
+
+                <button
+                  onClick={() => handleDownloadReport('round3-finalists')}
+                  disabled={!!generatingReport}
+                  className="p-3 bg-slate-800/40 hover:bg-slate-800 border border-slate-700/60 rounded-lg text-left text-xs transition"
+                >
+                  <div className="font-semibold text-white">Finalists Report</div>
+                  <div className="text-slate-400 text-[11px] mt-0.5">Qualified teams for Grand Finale</div>
+                </button>
+
+                <button
+                  onClick={() => handleDownloadReport('payments')}
+                  disabled={!!generatingReport}
+                  className="p-3 bg-slate-800/40 hover:bg-slate-800 border border-slate-700/60 rounded-lg text-left text-xs transition"
+                >
+                  <div className="font-semibold text-white">Financial Summary</div>
+                  <div className="text-slate-400 text-[11px] mt-0.5">Verified payment audits (Round 2 &amp; 3)</div>
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-slate-800 text-[11px] text-slate-500">
+              * Reports respect maximum pagination buffer limit (MAX_PDF_RECORDS = 500) to ensure predictable server memory.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB 2: Submission Instructions & Payment Rules (Preserved Phase 8) ─ */}
+      {activeTab === 'rules_instructions' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Submission Instructions Card */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-indigo-400" />
+              <h2 className="text-lg font-semibold text-white">Round-wise Submission Instructions</h2>
+            </div>
+            <p className="text-xs text-slate-400">
+              These instructions are embedded inside the auto-generated guidelines booklet and displayed to participants on their respective submission screens.
+            </p>
+
+            <div className="space-y-4 pt-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Round 1: Concept Paper &amp; Abstract
+                </label>
+                <textarea
+                  rows={3}
+                  value={instructions.round1}
+                  onChange={(e) => setInstructions({ ...instructions, round1: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800/80 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Round 2: Technical Prototype &amp; Architecture
+                </label>
+                <textarea
+                  rows={3}
+                  value={instructions.round2}
+                  onChange={(e) => setInstructions({ ...instructions, round2: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800/80 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Round 3: Grand Finale Logistics
+                </label>
+                <textarea
+                  rows={3}
+                  value={instructions.round3}
+                  onChange={(e) => setInstructions({ ...instructions, round3: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800/80 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={handleSaveRules}
+                disabled={savingRules}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingRules ? 'Saving...' : 'Save Instructions & Rules'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Payment & Fee Rules Card */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm space-y-4 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <DollarSign className="w-5 h-5 text-indigo-400" />
+                <h2 className="text-lg font-semibold text-white">Hackathon Payment &amp; Fee Rules</h2>
+              </div>
+              <p className="text-xs text-slate-400">
+                Configure payment guidelines included in the guidelines booklet and displayed to shortlisted teams on their payment screen.
+              </p>
+
+              {/* Add New Rule */}
+              <div className="mt-4 flex gap-2">
+                <input
+                  type="text"
+                  placeholder="e.g., Payment must be completed within 48 hours of shortlisting..."
+                  value={newRule}
+                  onChange={(e) => setNewRule(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddRule())}
+                  className="flex-1 px-3 py-2 bg-slate-800/80 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddRule}
+                  className="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition flex items-center gap-1"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add</span>
+                </button>
+              </div>
+
+              {/* Rules List */}
+              <div className="mt-4 space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                {paymentRules.length === 0 ? (
+                  <div className="text-xs text-slate-500 italic p-3 bg-slate-800/30 rounded-lg">
+                    No custom payment rules configured. Default payment policies will be applied.
+                  </div>
+                ) : (
+                  paymentRules.map((rule, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-start justify-between gap-3 p-2.5 bg-slate-800/50 border border-slate-700/50 rounded-lg text-xs text-slate-200"
+                    >
+                      <span className="flex-1 leading-relaxed">{rule}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveRule(idx)}
+                        className="text-slate-400 hover:text-rose-400 transition p-0.5"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+              <span>{paymentRules.length} payment rules configured</span>
+              <button
+                type="button"
+                onClick={handleSaveRules}
+                disabled={savingRules}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>Save Payment Rules</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB 3: Event Identity & About Editor (Phase 9) ────────────────────── */}
+      {activeTab === 'identity_about' && (
+        <div className="space-y-6">
+          {/* General Branding & Canonical aboutText */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
+            <h2 className="text-lg font-bold text-white flex items-center gap-2">
+              <Target className="w-5 h-5 text-indigo-400" />
+              <span>Event Identity &amp; About Description</span>
+            </h2>
+            <p className="text-xs text-slate-400">
+              Preserves and edits the canonical <code>HackathonSettings.aboutText</code> displayed across the hero banner and About page.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Event Title
+                </label>
+                <input
+                  type="text"
+                  value={identityForm.eventName}
+                  onChange={(e) => setIdentityForm({ ...identityForm, eventName: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Tagline
+                </label>
+                <input
+                  type="text"
+                  value={identityForm.tagline}
+                  onChange={(e) => setIdentityForm({ ...identityForm, tagline: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Organizer Label
+                </label>
+                <input
+                  type="text"
+                  value={identityForm.organizer}
+                  onChange={(e) => setIdentityForm({ ...identityForm, organizer: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                Canonical About Text (Hackathon Introduction)
+              </label>
+              <textarea
+                rows={4}
+                value={identityForm.aboutText}
+                onChange={(e) => setIdentityForm({ ...identityForm, aboutText: e.target.value })}
+                placeholder="Enter the primary hackathon introduction displayed on the home hero and about page..."
+                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500 leading-relaxed"
+              />
+            </div>
+          </div>
+
+          {/* About Objectives & Organizer Details Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Objectives Manager */}
+            <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-bold text-white">Event Strategic Objectives</h3>
+              <p className="text-xs text-slate-400">
+                Add, edit, and organize the key pillars displayed on the About page.
+              </p>
+
+              {/* Add New Objective */}
+              <div className="space-y-2 p-3 bg-slate-800/40 rounded-lg border border-slate-700/60">
+                <input
+                  type="text"
+                  placeholder="Objective Title (e.g. Fostering Innovation)"
+                  value={newObjective.title}
+                  onChange={(e) => setNewObjective({ ...newObjective, title: e.target.value })}
+                  className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Brief description of the objective..."
+                  value={newObjective.description}
+                  onChange={(e) => setNewObjective({ ...newObjective, description: e.target.value })}
+                  className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddObjective}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-xs font-semibold flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Objective</span>
+                </button>
+              </div>
+
+              {/* Objectives List */}
+              <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                {objectives.map((obj, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 bg-slate-800/50 border border-slate-700/60 rounded-lg flex items-start justify-between gap-3 text-xs"
+                  >
+                    <div>
+                      <div className="font-bold text-white">{obj.title}</div>
+                      <div className="text-slate-400 text-[11px] mt-0.5">{obj.description}</div>
+                    </div>
+                    <button
+                      onClick={() => handleRemoveObjective(idx)}
+                      className="text-slate-400 hover:text-rose-400 p-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Organizer Partnership Details */}
+            <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-bold text-white">Collaboration &amp; Accreditation Details</h3>
+              <p className="text-xs text-slate-400">
+                Institutional host and industry partner profile data.
+              </p>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 uppercase mb-1">
+                    College Name
+                  </label>
+                  <input
+                    type="text"
+                    value={organizerDetails.collegeName || ''}
+                    onChange={(e) =>
+                      setOrganizerDetails({ ...organizerDetails, collegeName: e.target.value })
+                    }
+                    className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 uppercase mb-1">
+                    Department
+                  </label>
+                  <input
+                    type="text"
+                    value={organizerDetails.department || ''}
+                    onChange={(e) =>
+                      setOrganizerDetails({ ...organizerDetails, department: e.target.value })
+                    }
+                    className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 uppercase mb-1">
+                    Partner Company
+                  </label>
+                  <input
+                    type="text"
+                    value={organizerDetails.partnerCompany || ''}
+                    onChange={(e) =>
+                      setOrganizerDetails({ ...organizerDetails, partnerCompany: e.target.value })
+                    }
+                    className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 uppercase mb-1">
+                    Collaboration Summary
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={organizerDetails.collaborationSummary || ''}
+                    onChange={(e) =>
+                      setOrganizerDetails({
+                        ...organizerDetails,
+                        collaborationSummary: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
             <button
-              type="button"
-              onClick={handleAddRule}
-              className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg text-slate-200 bg-slate-800 hover:bg-slate-700 transition border border-slate-700"
+              onClick={handleSaveIdentity}
+              disabled={savingIdentity}
+              className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Add Rule</span>
+              <Save className="w-4 h-4" />
+              <span>{savingIdentity ? 'Saving...' : 'Save Identity & About Settings'}</span>
             </button>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* ── TAB 4: Countdown & Schedule (Phase 9 Independent) ────────────────── */}
+      {activeTab === 'countdown_schedule' && (
+        <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 sm:p-8 shadow-sm space-y-6 max-w-2xl">
+          <div>
+            <div className="flex items-center gap-2">
+              <Clock className="w-5 h-5 text-indigo-400" />
+              <h2 className="text-lg font-bold text-white">Independent Countdown Timer</h2>
+            </div>
+            <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+              Configure the public homepage countdown timer. This timer is strictly independent of round submission cutoff dates (<code>round1Deadline</code>) and payment cutoff gates. Modifying it does not affect round submission permissions.
+            </p>
+          </div>
+
+          <div className="space-y-4 pt-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                Timer Title Label
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Round 1 Submission Deadline or Grand Hackathon Launch"
+                value={countdownForm.title}
+                onChange={(e) => setCountdownForm({ ...countdownForm, title: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                Target Deadline (Date &amp; Time)
+              </label>
+              <input
+                type="datetime-local"
+                value={countdownForm.targetDate}
+                onChange={(e) => setCountdownForm({ ...countdownForm, targetDate: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+              />
+              <span className="text-[11px] text-slate-500 mt-1 block">
+                Leave empty or unset to display the fallback message.
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                Fallback Status Text (When Elapsed or Disabled)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Submissions in Progress or Registrations Open"
+                value={countdownForm.fallbackMessage}
+                onChange={(e) =>
+                  setCountdownForm({ ...countdownForm, fallbackMessage: e.target.value })
+                }
+                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <div className="flex items-center gap-3 pt-2">
+              <input
+                type="checkbox"
+                id="timer-enable"
+                checked={countdownForm.isEnabled}
+                onChange={(e) =>
+                  setCountdownForm({ ...countdownForm, isEnabled: e.target.checked })
+                }
+                className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 bg-slate-800 border-slate-700"
+              />
+              <label htmlFor="timer-enable" className="text-xs text-slate-300 font-medium cursor-pointer">
+                Display countdown timer badge on public homepage
+              </label>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-800 flex justify-end">
+            <button
+              onClick={handleSaveCountdown}
+              disabled={savingCountdown}
+              className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
+            >
+              <Save className="w-4 h-4" />
+              <span>{savingCountdown ? 'Saving...' : 'Save Countdown Settings'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB 5: Guidelines & FAQs Manager (Phase 9 Interactive) ───────────── */}
+      {activeTab === 'guidelines_faqs' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* Sub-Card 1: Guidelines Editor & Reordering */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm space-y-4 flex flex-col justify-between">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-white">Guidelines Rulebook Manager</h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Add, edit, remove, and reorder public rulebook items.
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded">
+                  {guidelinesList.length} items
+                </span>
+              </div>
+
+              {/* Add New Guideline Box */}
+              <div className="p-3.5 bg-slate-800/40 border border-slate-700/60 rounded-xl space-y-2.5">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Rule Title"
+                    value={newGuideline.title}
+                    onChange={(e) => setNewGuideline({ ...newGuideline, title: e.target.value })}
+                    className="flex-1 px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                  <select
+                    value={newGuideline.category}
+                    onChange={(e) => setNewGuideline({ ...newGuideline, category: e.target.value })}
+                    className="px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value="General">General</option>
+                    <option value="Eligibility">Eligibility</option>
+                    <option value="Submission">Submission</option>
+                    <option value="Evaluation">Evaluation</option>
+                    <option value="Code of Conduct">Code of Conduct</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={2}
+                  placeholder="Detailed rule description..."
+                  value={newGuideline.content}
+                  onChange={(e) =>
+                    setNewGuideline({ ...newGuideline, content: e.target.value })
+                  }
+                  className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddGuideline}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-xs font-semibold flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Rule</span>
+                </button>
+              </div>
+
+              {/* Ordered Guidelines List */}
+              <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+                {guidelinesList.map((g, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 bg-slate-800/50 border border-slate-700/60 rounded-xl flex items-start justify-between gap-3 text-xs"
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-indigo-400 font-bold">#{idx + 1}</span>
+                        <span className="font-bold text-white">{g.title}</span>
+                        <span className="text-[10px] text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded">
+                          {g.category}
+                        </span>
+                      </div>
+                      <p className="text-slate-400 text-[11px] mt-1 line-clamp-2">{g.content}</p>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => moveGuideline(idx, -1)}
+                        disabled={idx === 0}
+                        className="p-1 hover:bg-slate-700 rounded text-slate-400 disabled:opacity-30"
+                        title="Move Up"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => moveGuideline(idx, 1)}
+                        disabled={idx === guidelinesList.length - 1}
+                        className="p-1 hover:bg-slate-700 rounded text-slate-400 disabled:opacity-30"
+                        title="Move Down"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleRemoveGuideline(idx)}
+                        className="p-1 hover:bg-rose-500/20 rounded text-rose-400 ml-1"
+                        title="Delete Rule"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-800 flex justify-end">
+              <button
+                onClick={handleSaveGuidelines}
+                disabled={savingGuidelines}
+                className="inline-flex items-center gap-1.5 px-5 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Guidelines Reordering</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Sub-Card 2: FAQs Editor & Reordering */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm space-y-4 flex flex-col justify-between">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-white">Frequently Asked Questions</h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Manage and reorder questions displayed on public home and FAQ pages.
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded">
+                  {faqsList.length} FAQs
+                </span>
+              </div>
+
+              {/* Add New FAQ Box */}
+              <div className="p-3.5 bg-slate-800/40 border border-slate-700/60 rounded-xl space-y-2.5">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Question Text"
+                    value={newFaq.question}
+                    onChange={(e) => setNewFaq({ ...newFaq, question: e.target.value })}
+                    className="flex-1 px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                  <select
+                    value={newFaq.category}
+                    onChange={(e) => setNewFaq({ ...newFaq, category: e.target.value })}
+                    className="px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value="General">General</option>
+                    <option value="Registration">Registration</option>
+                    <option value="Eligibility">Eligibility</option>
+                    <option value="Submissions">Submissions</option>
+                    <option value="Payments & Rounds">Payments &amp; Rounds</option>
+                    <option value="Logistics">Logistics</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={2}
+                  placeholder="Answer explanation..."
+                  value={newFaq.answer}
+                  onChange={(e) => setNewFaq({ ...newFaq, answer: e.target.value })}
+                  className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddFaq}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-xs font-semibold flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add FAQ</span>
+                </button>
+              </div>
+
+              {/* Ordered FAQs List */}
+              <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+                {faqsList.map((f, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 bg-slate-800/50 border border-slate-700/60 rounded-xl flex items-start justify-between gap-3 text-xs"
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-indigo-400 font-bold">#{idx + 1}</span>
+                        <span className="font-bold text-white">{f.question}</span>
+                        <span className="text-[10px] text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded">
+                          {f.category}
+                        </span>
+                      </div>
+                      <p className="text-slate-400 text-[11px] mt-1 line-clamp-2">{f.answer}</p>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => moveFaq(idx, -1)}
+                        disabled={idx === 0}
+                        className="p-1 hover:bg-slate-700 rounded text-slate-400 disabled:opacity-30"
+                        title="Move Up"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => moveFaq(idx, 1)}
+                        disabled={idx === faqsList.length - 1}
+                        className="p-1 hover:bg-slate-700 rounded text-slate-400 disabled:opacity-30"
+                        title="Move Down"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleRemoveFaq(idx)}
+                        className="p-1 hover:bg-rose-500/20 rounded text-rose-400 ml-1"
+                        title="Delete FAQ"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-800 flex justify-end">
+              <button
+                onClick={handleSaveFaqs}
+                disabled={savingFaqs}
+                className="inline-flex items-center gap-1.5 px-5 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save FAQs Reordering</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB 6: Domains & Contact Information (Phase 9) ──────────────────── */}
+      {activeTab === 'domains_contact' && (
+        <div className="space-y-6">
+          {/* General Contact Info & Map Embed */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
+            <h2 className="text-lg font-bold text-white flex items-center gap-2">
+              <Phone className="w-5 h-5 text-indigo-400" />
+              <span>Contact Information &amp; Support Info</span>
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1.5">
+                  Company / Organization
+                </label>
+                <input
+                  type="text"
+                  value={contactForm.companyName}
+                  onChange={(e) => setContactForm({ ...contactForm, companyName: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1.5">
+                  Official Email
+                </label>
+                <input
+                  type="email"
+                  value={contactForm.email}
+                  onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1.5">
+                  Phone Number
+                </label>
+                <input
+                  type="text"
+                  value={contactForm.phone}
+                  onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1.5">
+                  Support Desk Hours
+                </label>
+                <input
+                  type="text"
+                  value={contactForm.supportHours}
+                  onChange={(e) => setContactForm({ ...contactForm, supportHours: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1.5">
+                  Campus Physical Address
+                </label>
+                <input
+                  type="text"
+                  value={contactForm.address}
+                  onChange={(e) => setContactForm({ ...contactForm, address: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="sm:col-span-3">
+                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1.5">
+                  Google Maps Embed URL (Must start with https://www.google.com/maps/embed)
+                </label>
+                <input
+                  type="text"
+                  placeholder="https://www.google.com/maps/embed?pb=..."
+                  value={contactForm.mapEmbedUrl}
+                  onChange={(e) => setContactForm({ ...contactForm, mapEmbedUrl: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Coordinators Directory & Domains Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Organizing Committee Directory */}
+            <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-bold text-white">Coordinators Directory</h3>
+              <p className="text-xs text-slate-400">
+                Personnel cards displayed on the public contact page.
+              </p>
+
+              {/* Add New Coordinator */}
+              <div className="space-y-2 p-3 bg-slate-800/40 rounded-lg border border-slate-700/60">
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Name (e.g. Dr. K. Srinivas)"
+                    value={newOrganizer.name}
+                    onChange={(e) => setNewOrganizer({ ...newOrganizer, name: e.target.value })}
+                    className="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Role (e.g. Faculty Coordinator)"
+                    value={newOrganizer.role}
+                    onChange={(e) => setNewOrganizer({ ...newOrganizer, role: e.target.value })}
+                    className="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="email"
+                    placeholder="Email (optional)"
+                    value={newOrganizer.email}
+                    onChange={(e) => setNewOrganizer({ ...newOrganizer, email: e.target.value })}
+                    className="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Phone (optional)"
+                    value={newOrganizer.phone}
+                    onChange={(e) => setNewOrganizer({ ...newOrganizer, phone: e.target.value })}
+                    className="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddOrganizer}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-xs font-semibold flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Coordinator</span>
+                </button>
+              </div>
+
+              {/* Coordinators List */}
+              <div className="space-y-2 max-h-[200px] overflow-y-auto pr-1">
+                {organizersList.map((org, idx) => (
+                  <div
+                    key={idx}
+                    className="p-2.5 bg-slate-800/50 border border-slate-700/60 rounded-lg flex items-center justify-between text-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-white">{org.name}</span>
+                      <span className="text-indigo-400 text-[11px] ml-2 font-medium">({org.role})</span>
+                      <div className="text-slate-400 text-[11px]">
+                        {org.email} {org.phone && `• ${org.phone}`}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleRemoveOrganizer(idx)}
+                      className="text-slate-400 hover:text-rose-400 p-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Domains Showcase Editor */}
+            <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 shadow-sm space-y-4">
+              <h3 className="text-base font-bold text-white">Hackathon Domains Showcase</h3>
+              <p className="text-xs text-slate-400">
+                View and edit the 4 problem spaces displayed on the home page.
+              </p>
+
+              <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+                {domainsList.map((domain, idx) => (
+                  <div key={idx} className="p-3 bg-slate-800/50 border border-slate-700/60 rounded-lg space-y-2 text-xs">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={domain.name || ''}
+                        onChange={(e) => {
+                          const updated = [...domainsList];
+                          updated[idx].name = e.target.value;
+                          setDomainsList(updated);
+                        }}
+                        className="flex-1 px-2.5 py-1 bg-slate-800 border border-slate-700 rounded text-xs text-white font-bold"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Icon (e.g. 🤖)"
+                        value={domain.icon || ''}
+                        onChange={(e) => {
+                          const updated = [...domainsList];
+                          updated[idx].icon = e.target.value;
+                          setDomainsList(updated);
+                        }}
+                        className="w-16 px-2 py-1 bg-slate-800 border border-slate-700 rounded text-xs text-white text-center"
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={domain.description || ''}
+                      onChange={(e) => {
+                        const updated = [...domainsList];
+                        updated[idx].description = e.target.value;
+                        setDomainsList(updated);
+                      }}
+                      className="w-full px-2.5 py-1 bg-slate-800 border border-slate-700 rounded text-xs text-slate-300"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              onClick={handleSaveContactAndDomains}
+              disabled={savingContact}
+              className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
+            >
+              <Save className="w-4 h-4" />
+              <span>{savingContact ? 'Saving...' : 'Save Domains & Contact Info'}</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

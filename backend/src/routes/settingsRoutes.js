@@ -9,6 +9,11 @@ const router = express.Router();
 
 const {
   getPublicSettings,
+  getAdminSettings,
+  updateSettingsContent,
+  updateCountdownTarget,
+  updateGuidelinesItems,
+  updateFaqs,
   uploadPaymentQr,
   streamPaymentQr,
   updateRound3Venue,
@@ -34,6 +39,13 @@ const {
 // ── Public Routes ─────────────────────────────────────────────────────────────
 router.get('/public', getPublicSettings);
 router.get('/guidelines/download', downloadGuidelinesPdf);
+
+// ── Admin Content & Settings Routes ───────────────────────────────────────────
+router.get('/admin', protect, authorizeRoles('admin'), getAdminSettings);
+router.put('/content', protect, authorizeRoles('admin'), updateSettingsContent);
+router.put('/countdown', protect, authorizeRoles('admin'), updateCountdownTarget);
+router.put('/guidelines-items', protect, authorizeRoles('admin'), updateGuidelinesItems);
+router.put('/faqs', protect, authorizeRoles('admin'), updateFaqs);
 
 // ── Guidelines PDF Routes ─────────────────────────────────────────────────────
 router.post(

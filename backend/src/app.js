@@ -21,6 +21,7 @@ const submissionRouter = require('./routes/submissionRoutes');
 const paymentRouter = require('./routes/paymentRoutes');
 const resultRouter = require('./routes/resultRoutes');
 const exportRouter = require('./routes/exportRoutes');
+const contactRouter = require('./routes/contactRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
 const app = express();
@@ -51,6 +52,7 @@ app.use('/api/submissions', submissionRouter);
 app.use('/api/payments', paymentRouter);
 app.use('/api/results', resultRouter);
 app.use('/api/admin/export', exportRouter);
+app.use('/api/contact', contactRouter);
 
 // ── 404 handler (must come after all routes) ──────────────────────────────────
 app.use(notFoundHandler);

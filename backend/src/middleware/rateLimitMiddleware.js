@@ -27,7 +27,18 @@ const otpLimiter = rateLimit({
   },
 });
 
+const contactLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // max 5 messages per 15 minutes per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    return sendError(res, 'Too many contact messages submitted. Please try again after 15 minutes.', null, 429);
+  },
+});
+
 module.exports = {
   authLimiter,
   otpLimiter,
+  contactLimiter,
 };

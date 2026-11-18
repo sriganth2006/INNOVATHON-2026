@@ -73,6 +73,7 @@ async function seedHackathonSettings() {
       {
         $setOnInsert: {
           key: 'default',
+          isInitialized: true,
           eventName: 'INNOVATHON 2026',
           tagline: 'Innovate. Build. Transform.',
           organizer: 'CraffixWeb Technologies in association with SRIT CSE',
@@ -154,8 +155,150 @@ async function seedHackathonSettings() {
             address: 'SRIT Campus, Anantapur, Andhra Pradesh, India',
             email: contactEmail,
             phone: contactPhone,
+            supportHours: 'Monday – Saturday: 9:00 AM – 6:00 PM IST',
             mapEmbedUrl: '',
+            organizers: [
+              {
+                name: 'Dr. K. Srinivas',
+                role: 'Head of Department, CSE (SRIT)',
+                email: 'cse@srit.ac.in',
+                phone: '+91 98765 43210',
+                order: 0,
+              },
+              {
+                name: 'Faculty Coordinator',
+                role: 'Assistant Professor, CSE (SRIT)',
+                email: 'coordinator@srit.ac.in',
+                phone: '+91 98765 43211',
+                order: 1,
+              },
+              {
+                name: 'CraffixWeb Support Desk',
+                role: 'Industry Partner Lead',
+                email: 'support@innovathon2026.com',
+                phone: '+91 98765 43212',
+                order: 2,
+              },
+            ],
             socialLinks: [],
+          },
+
+          aboutObjectives: [
+            {
+              title: 'Fostering Innovation',
+              description: 'Encouraging students to think outside the box and solve real-world problems with modern tech.',
+              icon: 'Lightbulb',
+              order: 0,
+            },
+            {
+              title: 'Industry Mentorship',
+              description: 'Connecting collegiate innovators with industry mentors from CraffixWeb and partner networks.',
+              icon: 'GraduationCap',
+              order: 1,
+            },
+            {
+              title: 'Practical Prototyping',
+              description: 'Transforming abstract concepts into working software, hardware, and scalable architectures.',
+              icon: 'Cpu',
+              order: 2,
+            },
+            {
+              title: 'Grand Finale Sprint',
+              description: 'A 24-hour on-campus development sprint at SRIT to build and showcase complete solutions.',
+              icon: 'Trophy',
+              order: 3,
+            },
+          ],
+
+          organizerDetails: {
+            collegeName: 'Srinivasa Ramanujan Institute of Technology (SRIT)',
+            department: 'Department of Computer Science and Engineering',
+            partnerCompany: 'CraffixWeb Technologies',
+            collaborationSummary: 'A premier academia-industry partnership empowering collegiate developers.',
+            brochureUrl: '',
+          },
+
+          guidelines: [
+            {
+              title: 'Team Formation & Eligibility',
+              content: 'Each team must consist of 4 to 5 members including the leader. All members must be actively enrolled collegiate students.',
+              category: 'Eligibility',
+              order: 0,
+              isPublished: true,
+            },
+            {
+              title: 'Round 1 Concept Submission',
+              content: 'Submit an abstract concept paper (PDF, PPT, Word) or Google Drive link detailing problem statement, architecture, and expected impact. Round 1 is 100% FREE.',
+              category: 'Submission',
+              order: 1,
+              isPublished: true,
+            },
+            {
+              title: 'Round 2 Technical Architecture',
+              content: 'Shortlisted teams pay the admin-assigned fee and submit technical stack, system diagrams, and working prototype archive.',
+              category: 'Submission',
+              order: 2,
+              isPublished: true,
+            },
+            {
+              title: 'Round 3 Offline Grand Finale',
+              content: 'Finalists attend an intensive 24-hour on-campus hackathon sprint at SRIT Campus. Bring college ID and development hardware.',
+              category: 'General',
+              order: 3,
+              isPublished: true,
+            },
+            {
+              title: 'Code of Conduct & Plagiarism',
+              content: 'All submitted code and architecture must be original. Plagiarism or submission of completely pre-built projects results in immediate disqualification.',
+              category: 'Code of Conduct',
+              order: 4,
+              isPublished: true,
+            },
+          ],
+
+          faqs: [
+            {
+              question: 'What is the team size requirement?',
+              answer: 'Each team must have a minimum of 4 and a maximum of 5 members, including the team leader.',
+              category: 'Registration',
+              order: 0,
+              isPublished: true,
+            },
+            {
+              question: 'Is there any registration fee for Round 1?',
+              answer: 'No, Round 1 is completely FREE for all participating student teams.',
+              category: 'Registration',
+              order: 1,
+              isPublished: true,
+            },
+            {
+              question: 'Can students from different branches or colleges form a team?',
+              answer: 'Yes! Cross-department and inter-college teams are encouraged as long as all participants are bona fide students.',
+              category: 'Eligibility',
+              order: 2,
+              isPublished: true,
+            },
+            {
+              question: 'How do shortlisted teams make Round 2 payment?',
+              answer: 'Shortlisted teams will see their admin-assigned fee on their dashboard, scan the official UPI QR code, and submit the UTR transaction ID with payment proof.',
+              category: 'Payments & Rounds',
+              order: 3,
+              isPublished: true,
+            },
+            {
+              question: 'Where will the Grand Finale take place?',
+              answer: 'The Grand Finale (Round 3) will be held on-campus at Srinivasa Ramanujan Institute of Technology (SRIT), Anantapur.',
+              category: 'Logistics',
+              order: 4,
+              isPublished: true,
+            },
+          ],
+
+          countdownTarget: {
+            title: 'Round 1 Submission Deadline',
+            targetDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days from now
+            isEnabled: true,
+            fallbackMessage: 'Submissions in Progress',
           },
 
           publishedRounds: [],
@@ -164,8 +307,186 @@ async function seedHackathonSettings() {
           round2Open: false,
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
+
+    // Safe initialization guard: If settings exist and were already initialized,
+    // NEVER overwrite Admin-configured content on server restart or subsequent seed runs.
+    const existing = await HackathonSettings.findOne({ key: 'default' });
+    if (existing) {
+      if (existing.isInitialized) {
+        log('HackathonSettings already initialized — skipping content overwrite to preserve Admin configuration.');
+        return;
+      }
+
+      let needsSave = false;
+      if (!existing.aboutObjectives || existing.aboutObjectives.length === 0) {
+        existing.aboutObjectives = [
+          {
+            title: 'Fostering Innovation',
+            description: 'Encouraging students to think outside the box and solve real-world problems with modern tech.',
+            icon: 'Lightbulb',
+            order: 0,
+          },
+          {
+            title: 'Industry Mentorship',
+            description: 'Connecting collegiate innovators with industry mentors from CraffixWeb and partner networks.',
+            icon: 'GraduationCap',
+            order: 1,
+          },
+          {
+            title: 'Practical Prototyping',
+            description: 'Transforming abstract concepts into working software, hardware, and scalable architectures.',
+            icon: 'Cpu',
+            order: 2,
+          },
+          {
+            title: 'Grand Finale Sprint',
+            description: 'A 24-hour on-campus development sprint at SRIT to build and showcase complete solutions.',
+            icon: 'Trophy',
+            order: 3,
+          },
+        ];
+        needsSave = true;
+      }
+      if (!existing.guidelines || existing.guidelines.length === 0) {
+        existing.guidelines = [
+          {
+            title: 'Team Formation & Eligibility',
+            content: 'Each team must consist of 4 to 5 members including the leader. All members must be actively enrolled collegiate students.',
+            category: 'Eligibility',
+            order: 0,
+            isPublished: true,
+          },
+          {
+            title: 'Round 1 Concept Submission',
+            content: 'Submit an abstract concept paper (PDF, PPT, Word) or Google Drive link detailing problem statement, architecture, and expected impact. Round 1 is 100% FREE.',
+            category: 'Submission',
+            order: 1,
+            isPublished: true,
+          },
+          {
+            title: 'Round 2 Technical Architecture',
+            content: 'Shortlisted teams pay the admin-assigned fee and submit technical stack, system diagrams, and working prototype archive.',
+            category: 'Submission',
+            order: 2,
+            isPublished: true,
+          },
+          {
+            title: 'Round 3 Offline Grand Finale',
+            content: 'Finalists attend an intensive 24-hour on-campus hackathon sprint at SRIT Campus. Bring college ID and development hardware.',
+            category: 'General',
+            order: 3,
+            isPublished: true,
+          },
+          {
+            title: 'Code of Conduct & Plagiarism',
+            content: 'All submitted code and architecture must be original. Plagiarism or submission of completely pre-built projects results in immediate disqualification.',
+            category: 'Code of Conduct',
+            order: 4,
+            isPublished: true,
+          },
+        ];
+        needsSave = true;
+      }
+      if (!existing.faqs || existing.faqs.length === 0) {
+        existing.faqs = [
+          {
+            question: 'What is the team size requirement?',
+            answer: 'Each team must have a minimum of 4 and a maximum of 5 members, including the team leader.',
+            category: 'Registration',
+            order: 0,
+            isPublished: true,
+          },
+          {
+            question: 'Is there any registration fee for Round 1?',
+            answer: 'No, Round 1 is completely FREE for all participating student teams.',
+            category: 'Registration',
+            order: 1,
+            isPublished: true,
+          },
+          {
+            question: 'Can students from different branches or colleges form a team?',
+            answer: 'Yes! Cross-department and inter-college teams are encouraged as long as all participants are bona fide students.',
+            category: 'Eligibility',
+            order: 2,
+            isPublished: true,
+          },
+          {
+            question: 'How do shortlisted teams make Round 2 payment?',
+            answer: 'Shortlisted teams will see their admin-assigned fee on their dashboard, scan the official UPI QR code, and submit the UTR transaction ID with payment proof.',
+            category: 'Payments & Rounds',
+            order: 3,
+            isPublished: true,
+          },
+          {
+            question: 'Where will the Grand Finale take place?',
+            answer: 'The Grand Finale (Round 3) will be held on-campus at Srinivasa Ramanujan Institute of Technology (SRIT), Anantapur.',
+            category: 'Logistics',
+            order: 4,
+            isPublished: true,
+          },
+        ];
+        needsSave = true;
+      }
+      if (!existing.countdownTarget || !existing.countdownTarget.targetDate) {
+        existing.countdownTarget = {
+          title: 'Round 1 Submission Deadline',
+          targetDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+          isEnabled: true,
+          fallbackMessage: 'Submissions in Progress',
+        };
+        needsSave = true;
+      }
+      if (!existing.organizerDetails || !existing.organizerDetails.collegeName) {
+        existing.organizerDetails = {
+          collegeName: 'Srinivasa Ramanujan Institute of Technology (SRIT)',
+          department: 'Department of Computer Science and Engineering',
+          partnerCompany: 'CraffixWeb Technologies',
+          collaborationSummary: 'A premier academia-industry partnership empowering collegiate developers.',
+          brochureUrl: '',
+        };
+        needsSave = true;
+      }
+      if (!existing.contactInfo?.organizers || existing.contactInfo.organizers.length === 0) {
+        if (!existing.contactInfo) existing.contactInfo = {};
+        existing.contactInfo.supportHours = 'Monday – Saturday: 9:00 AM – 6:00 PM IST';
+        existing.contactInfo.organizers = [
+          {
+            name: 'Dr. K. Srinivas',
+            role: 'Head of Department, CSE (SRIT)',
+            email: 'cse@srit.ac.in',
+            phone: '+91 98765 43210',
+            order: 0,
+          },
+          {
+            name: 'Faculty Coordinator',
+            role: 'Assistant Professor, CSE (SRIT)',
+            email: 'coordinator@srit.ac.in',
+            phone: '+91 98765 43211',
+            order: 1,
+          },
+          {
+            name: 'CraffixWeb Support Desk',
+            role: 'Industry Partner Lead',
+            email: 'support@innovathon2026.com',
+            phone: '+91 98765 43212',
+            order: 2,
+          },
+        ];
+        needsSave = true;
+      }
+
+      if (needsSave) {
+        existing.isInitialized = true;
+        await existing.save();
+        log('HackathonSettings updated with default Phase 9 content and marked initialized.');
+      } else if (!existing.isInitialized) {
+        existing.isInitialized = true;
+        await existing.save();
+        log('HackathonSettings marked initialized.');
+      }
+    }
 
     log('HackathonSettings upserted (key=default).');
   } catch (err) {
@@ -182,7 +503,7 @@ async function seedCounters() {
       await Counter.findByIdAndUpdate(
         id,
         { $setOnInsert: { _id: id, seq: 0 } },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
       log(`Counter '${id}' ready.`);
     } catch (err) {

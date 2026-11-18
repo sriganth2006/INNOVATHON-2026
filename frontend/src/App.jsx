@@ -5,6 +5,12 @@ import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/routing/ProtectedRoute';
 
 import HealthCheckPage from './pages/HealthCheckPage';
+import PublicLayout from './layouts/PublicLayout';
+import HomePage from './pages/public/HomePage';
+import AboutPage from './pages/public/AboutPage';
+import GuidelinesPage from './pages/public/GuidelinesPage';
+import FaqPage from './pages/public/FaqPage';
+import ContactPage from './pages/public/ContactPage';
 import ApplyPage from './pages/public/ApplyPage';
 import LoginPage from './pages/public/LoginPage';
 import ForgotPasswordPage from './pages/public/ForgotPasswordPage';
@@ -24,6 +30,7 @@ import AdminRound1 from './pages/admin/AdminRound1';
 import AdminRoundManagement from './pages/admin/AdminRoundManagement';
 import AdminEmailCenter from './pages/admin/AdminEmailCenter';
 import AdminSettings from './pages/admin/AdminSettings';
+import AdminContactMessages from './pages/admin/AdminContactMessages';
 
 import MentorForcePasswordChange from './pages/mentor/MentorForcePasswordChange';
 import MentorDashboard from './pages/mentor/MentorDashboard';
@@ -46,8 +53,17 @@ function App() {
           }}
         />
         <Routes>
-          {/* Public Routes */}
-          <Route path="/" element={<HealthCheckPage />} />
+          {/* Public Portal Views (wrapped in PublicLayout) */}
+          <Route element={<PublicLayout />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/guidelines" element={<GuidelinesPage />} />
+            <Route path="/faqs" element={<FaqPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+          </Route>
+
+          {/* Standalone Public Pages (Preserved) */}
+          <Route path="/health" element={<HealthCheckPage />} />
           <Route path="/results" element={<ResultsPage />} />
           <Route path="/apply" element={<ApplyPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -55,6 +71,7 @@ function App() {
           <Route path="/join/:inviteCode" element={<JoinByLinkPage />} />
 
           {/* Student Protected Routes */}
+          <Route path="/student/dashboard" element={<Navigate to="/dashboard" replace />} />
           <Route
             path="/dashboard"
             element={
@@ -131,6 +148,7 @@ function App() {
             <Route path="/admin/round1" element={<AdminRound1 />} />
             <Route path="/admin/rounds" element={<AdminRoundManagement />} />
             <Route path="/admin/results" element={<AdminEmailCenter />} />
+            <Route path="/admin/contact-messages" element={<AdminContactMessages />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
             <Route path="/admin/dashboard" element={<Navigate to="/admin/overview" replace />} />
           </Route>
