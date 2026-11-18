@@ -71,6 +71,18 @@ const hackathonSettingsSchema = new mongoose.Schema(
     ],
 
     // ── Payment ───────────────────────────────────────────────────────────────
+    /** Common Round 2 registration fee (in INR) applied to all shortlisted teams */
+    round2Fee: {
+      type: Number,
+      default: 500,
+      min: [0, 'Round 2 fee cannot be negative'],
+    },
+    /** Common Round 3 registration fee (in INR) applied to all teams advancing to Round 3 */
+    round3Fee: {
+      type: Number,
+      default: 1000,
+      min: [0, 'Round 3 fee cannot be negative'],
+    },
     /** File path / URL of the uploaded UPI QR image */
     paymentQrPath: { type: String },
     /** Admin UPI ID shown to participants */
@@ -114,7 +126,8 @@ const hackathonSettingsSchema = new mongoose.Schema(
     registrationOpen: { type: Boolean, default: true },
     round1Open: { type: Boolean, default: true },
     round1Deadline: { type: Date, default: null },
-    round2Open: { type: Boolean, default: false },
+    round2Open: { type: Boolean, default: true },
+    round2Deadline: { type: Date, default: null },
   },
   {
     timestamps: true,

@@ -28,6 +28,14 @@ const paymentSchema = new mongoose.Schema(
       required: true,
     },
 
+    /** Round this payment applies to: 2 (Round 2) or 3 (Round 3) */
+    round: {
+      type: Number,
+      enum: [2, 3],
+      default: 2,
+      required: true,
+    },
+
     /** Amount the admin set for this team (in INR) */
     amount: {
       type: Number,
@@ -114,5 +122,8 @@ paymentSchema.index(
     },
   }
 );
+
+paymentSchema.index({ team: 1, round: 1, createdAt: -1 });
+paymentSchema.index({ round: 1, status: 1 });
 
 module.exports = mongoose.model('Payment', paymentSchema);

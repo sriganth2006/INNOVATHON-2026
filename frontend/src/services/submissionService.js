@@ -26,6 +26,26 @@ export const submissionService = {
     return res.data;
   },
 
+  // Student Round 2 operations
+  submitRound2: async (formData) => {
+    const res = await api.post('/submissions/round2', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  editRound2: async (formData) => {
+    const res = await api.put('/submissions/round2', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  getMyTeamRound2Submission: async () => {
+    const res = await api.get('/submissions/round2/my-team');
+    return res.data;
+  },
+
   downloadDocument: async (submissionId) => {
     const res = await api.get(`/submissions/${submissionId}/document`, {
       responseType: 'blob',
@@ -34,8 +54,10 @@ export const submissionService = {
   },
 
   // Mentor review operations
-  getMentorSubmissions: async () => {
-    const res = await api.get('/mentor/submissions');
+  getMentorSubmissions: async (round) => {
+    const res = await api.get('/mentor/submissions', {
+      params: round ? { round } : {},
+    });
     return res.data;
   },
 

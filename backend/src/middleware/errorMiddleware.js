@@ -20,9 +20,9 @@ const { sendError } = require('../utils/apiResponse');
  * Must be registered AFTER all routes with app.use(errorHandler).
  */
 function errorHandler(err, req, res, next) {
-  // ── Operational errors (thrown via AppError) ────────────────────────────────
-  if (err.isOperational) {
-    return sendError(res, err.message, null, err.statusCode);
+  // ── Operational errors (thrown via AppError or with statusCode) ───────────────
+  if (err.isOperational || err.statusCode) {
+    return sendError(res, err.message, null, err.statusCode || 400);
   }
 
   // ── Mongoose Validation Error ────────────────────────────────────────────────

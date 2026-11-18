@@ -869,6 +869,7 @@ async function runTests() {
       server.close();
     }
     await mongoose.disconnect();
+    process.exit(process.exitCode || 0);
   }
 }
 

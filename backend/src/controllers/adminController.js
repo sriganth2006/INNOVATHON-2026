@@ -11,9 +11,12 @@ const User = require('../models/User');
 const Mentor = require('../models/Mentor');
 const Team = require('../models/Team');
 const Submission = require('../models/Submission');
+const RoundResult = require('../models/RoundResult');
+const HackathonSettings = require('../models/HackathonSettings');
 const EmailDeliveryLog = require('../models/EmailDeliveryLog');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
+const { runInTransaction } = require('../utils/transactionHelper');
 const { generateMentorId, generateTempPassword } = require('../utils/idGenerator');
 const { sendMail } = require('../config/mailer');
 
@@ -625,6 +628,305 @@ const getAdminSubmissionDetails = asyncHandler(async (req, res) => {
   return sendSuccess(res, 'Submission details retrieved.', { submission });
 });
 
+/**
+ * @desc    Shortlist or reject teams after Round 1 evaluation with dynamic payment amount
+ * @route   POST /api/admin/rounds/round1/shortlist
+ * @access  Auth (Admin)
+ */
+const shortlistRound1Teams = asyncHandler(async (req, res) => {
+  const { teams } = req.body;
+  const adminId = req.user._id;
+
+  if (!Array.isArray(teams) || teams.length === 0) {
+    return sendError(res, 'Please provide an array of teams to evaluate.', null, 400);
+  }
+
+  // 1. Guard: Do not allow individual team payment amounts in payload
+  for (const item of teams) {
+    if (item.paymentAmount !== undefined && item.paymentAmount !== null) {
+      return sendError(
+        res,
+        'Individual team payment amounts are not allowed. Please configure the common Round 2 fee in Settings.',
+        null,
+        400
+      );
+    }
+  }
+
+  // 2. Load configured common Round 2 payment amount from HackathonSettings
+  const settings = await HackathonSettings.findOne({ key: 'default' });
+  const commonFee = settings?.round2Fee ?? 500;
+
+  const results = [];
+
+  await runInTransaction(async (session) => {
+    for (const item of teams) {
+      const { teamId, action } = item;
+      const team = await Team.findOne({
+        $or: [
+          { teamId: (teamId || '').trim().toUpperCase() },
+          { _id: mongoose.isValidObjectId(teamId) ? teamId : null },
+        ],
+      }).session(session);
+
+      if (!team) {
+        const err = new Error(`Team not found: ${teamId}`);
+        err.statusCode = 404;
+        throw err;
+      }
+
+      // Guard: Cannot alter payment amount once payment is already submitted or verified
+      if (['Submitted', 'Verified'].includes(team.paymentStatus)) {
+        const err = new Error(
+          `Cannot modify payment amount or status for team ${team.teamId} because payment is already ${team.paymentStatus.toLowerCase()}.`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+
+      if (action === 'shortlist') {
+        team.status = 'Qualified for Next Round';
+        team.paymentAmount = commonFee;
+        team.paymentStatus = 'Pending';
+        await team.save({ session });
+
+        await RoundResult.findOneAndUpdate(
+          { team: team._id, round: 'Round 1' },
+          {
+            team: team._id,
+            round: 'Round 1',
+            status: 'Qualified for Next Round',
+            confirmedBy: adminId,
+          },
+          { upsert: true, returnDocument: 'after', session }
+        );
+
+        results.push({ teamId: team.teamId, status: team.status, paymentAmount: team.paymentAmount });
+      } else if (action === 'reject') {
+        team.status = 'Not Selected';
+        team.paymentStatus = 'Not Required';
+        await team.save({ session });
+
+        await RoundResult.findOneAndUpdate(
+          { team: team._id, round: 'Round 1' },
+          {
+            team: team._id,
+            round: 'Round 1',
+            status: 'Not Selected',
+            confirmedBy: adminId,
+          },
+          { upsert: true, returnDocument: 'after', session }
+        );
+
+        results.push({ teamId: team.teamId, status: team.status });
+      } else {
+        const err = new Error(`Invalid action '${action}' for team ${team.teamId}.`);
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+  });
+
+  return sendSuccess(res, 'Round 1 teams evaluated successfully.', {
+    results,
+    appliedFee: commonFee,
+  });
+});
+
+/**
+ * @desc    Evaluate Round 2 teams: select for Round 3 or mark Not Selected
+ * @route   POST /api/admin/rounds/round2/evaluate
+ * @access  Auth (Admin)
+ */
+const evaluateRound2Teams = asyncHandler(async (req, res) => {
+  const { teams } = req.body;
+  const adminId = req.user._id;
+
+  if (!Array.isArray(teams) || teams.length === 0) {
+    return sendError(res, 'Please provide an array of teams to evaluate for Round 2.', null, 400);
+  }
+
+  // 1. Reject any individual team-wise fee overrides in batch payload
+  for (const item of teams) {
+    if (item.paymentAmount !== undefined || item.round3PaymentAmount !== undefined) {
+      return sendError(
+        res,
+        'Individual team payment amounts are not allowed. Please configure the common Round 3 fee in Settings.',
+        null,
+        400
+      );
+    }
+  }
+
+  // 2. Load configured common Round 3 payment amount from HackathonSettings
+  const settings = await HackathonSettings.findOne({ key: 'default' });
+  const commonRound3Fee = settings?.round3Fee ?? 1000;
+
+  const results = [];
+
+  await runInTransaction(async (session) => {
+    for (const item of teams) {
+      const { teamId, action } = item;
+      const team = await Team.findOne({
+        $or: [
+          { teamId: (teamId || '').trim().toUpperCase() },
+          { _id: mongoose.isValidObjectId(teamId) ? teamId : null },
+        ],
+      }).session(session);
+
+      if (!team) {
+        const err = new Error(`Team not found: ${teamId}`);
+        err.statusCode = 404;
+        throw err;
+      }
+
+      if (action === 'advance') {
+        // Enforce prerequisite: Round 2 payment must be verified before proceeding to Round 3
+        if (team.paymentStatus !== 'Verified') {
+          const err = new Error(
+            `Cannot advance team ${team.teamId} to Round 3 because its Round 2 payment is not verified (current paymentStatus: ${team.paymentStatus}).`
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+
+        // Guard: Cannot alter payment amount once Round 3 payment is already submitted or verified
+        if (['Submitted', 'Verified'].includes(team.round3PaymentStatus)) {
+          const err = new Error(
+            `Cannot modify payment amount or status for team ${team.teamId} because Round 3 payment is already ${team.round3PaymentStatus.toLowerCase()}.`
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+
+        team.currentRound = 3;
+        team.status = 'Qualified for Next Round';
+        team.round3PaymentAmount = commonRound3Fee;
+        team.round3PaymentStatus = 'Pending';
+        await team.save({ session });
+
+        await RoundResult.findOneAndUpdate(
+          { team: team._id, round: 'Round 2' },
+          {
+            team: team._id,
+            round: 'Round 2',
+            status: 'Qualified for Next Round',
+            confirmedBy: adminId,
+          },
+          { upsert: true, new: true, session }
+        );
+
+        results.push({
+          teamId: team.teamId,
+          currentRound: team.currentRound,
+          status: team.status,
+          round3PaymentAmount: team.round3PaymentAmount,
+          round3PaymentStatus: team.round3PaymentStatus,
+        });
+      } else if (action === 'reject') {
+        team.status = 'Not Selected';
+        team.round3PaymentStatus = 'Not Required';
+        await team.save({ session });
+
+        await RoundResult.findOneAndUpdate(
+          { team: team._id, round: 'Round 2' },
+          {
+            team: team._id,
+            round: 'Round 2',
+            status: 'Not Selected',
+            confirmedBy: adminId,
+          },
+          { upsert: true, new: true, session }
+        );
+
+        results.push({ teamId: team.teamId, status: team.status });
+      } else {
+        const err = new Error(`Invalid action '${action}' for team ${team.teamId}.`);
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+  });
+
+  return sendSuccess(res, 'Round 2 teams evaluated successfully.', {
+    results,
+    appliedRound3Fee: commonRound3Fee,
+  });
+});
+
+/**
+ * @desc    Manage Round 3 finalists and award final ranks
+ * @route   POST /api/admin/rounds/round3/evaluate
+ * @access  Auth (Admin)
+ */
+const manageRound3Finalists = asyncHandler(async (req, res) => {
+  const { teams } = req.body;
+  const adminId = req.user._id;
+
+  if (!Array.isArray(teams) || teams.length === 0) {
+    return sendError(res, 'Please provide an array of teams for Round 3 / Finalist management.', null, 400);
+  }
+
+  const results = [];
+
+  await runInTransaction(async (session) => {
+    for (const item of teams) {
+      const { teamId, action, award } = item;
+      const team = await Team.findOne({
+        $or: [
+          { teamId: (teamId || '').trim().toUpperCase() },
+          { _id: mongoose.isValidObjectId(teamId) ? teamId : null },
+        ],
+      }).session(session);
+
+      if (!team) {
+        const err = new Error(`Team not found: ${teamId}`);
+        err.statusCode = 404;
+        throw err;
+      }
+
+      if (action === 'finalist') {
+        team.status = 'Finalist';
+        await team.save({ session });
+
+        await RoundResult.findOneAndUpdate(
+          { team: team._id, round: 'Round 3' },
+          {
+            team: team._id,
+            round: 'Round 3',
+            status: 'Finalist',
+            confirmedBy: adminId,
+          },
+          { upsert: true, new: true, session }
+        );
+
+        results.push({ teamId: team.teamId, status: team.status });
+      } else if (action === 'award') {
+        const finalAward = (award || 'Winner').trim();
+        await RoundResult.findOneAndUpdate(
+          { team: team._id, round: 'Final' },
+          {
+            team: team._id,
+            round: 'Final',
+            status: 'Selected',
+            award: finalAward,
+            confirmedBy: adminId,
+          },
+          { upsert: true, new: true, session }
+        );
+
+        results.push({ teamId: team.teamId, award: finalAward });
+      } else {
+        const err = new Error(`Invalid action '${action}' for team ${team.teamId}.`);
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+  });
+
+  return sendSuccess(res, 'Round 3 / Finalists updated successfully.', { results });
+});
+
 module.exports = {
   getOverviewStats,
   listStudents,
@@ -637,4 +939,7 @@ module.exports = {
   reassignTeamMentor,
   listSubmissions,
   getAdminSubmissionDetails,
+  shortlistRound1Teams,
+  evaluateRound2Teams,
+  manageRound3Finalists,
 };

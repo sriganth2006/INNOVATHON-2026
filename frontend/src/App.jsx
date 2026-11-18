@@ -10,6 +10,9 @@ import LoginPage from './pages/public/LoginPage';
 import ForgotPasswordPage from './pages/public/ForgotPasswordPage';
 import JoinByLinkPage from './pages/public/JoinByLinkPage';
 import StudentDashboard from './pages/student/StudentDashboard';
+import PaymentPage from './pages/student/PaymentPage';
+import Round2Submission from './pages/student/Round2Submission';
+import Round3Info from './pages/student/Round3Info';
 
 import DashboardLayout from './layouts/DashboardLayout';
 import AdminOverview from './pages/admin/AdminOverview';
@@ -17,6 +20,7 @@ import AdminStudents from './pages/admin/AdminStudents';
 import AdminMentors from './pages/admin/AdminMentors';
 import AdminTeams from './pages/admin/AdminTeams';
 import AdminRound1 from './pages/admin/AdminRound1';
+import AdminRoundManagement from './pages/admin/AdminRoundManagement';
 
 import MentorForcePasswordChange from './pages/mentor/MentorForcePasswordChange';
 import MentorDashboard from './pages/mentor/MentorDashboard';
@@ -52,6 +56,30 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <StudentDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/payment"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <PaymentPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/round2"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <Round2Submission />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/round3"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <Round3Info />
               </ProtectedRoute>
             }
           />
@@ -97,6 +125,7 @@ function App() {
             <Route path="/admin/mentors" element={<AdminMentors />} />
             <Route path="/admin/teams" element={<AdminTeams />} />
             <Route path="/admin/round1" element={<AdminRound1 />} />
+            <Route path="/admin/rounds" element={<AdminRoundManagement />} />
             <Route path="/admin/dashboard" element={<Navigate to="/admin/overview" replace />} />
           </Route>
 

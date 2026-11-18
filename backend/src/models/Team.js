@@ -89,7 +89,7 @@ const teamSchema = new mongoose.Schema(
       default: 'Pending',
     },
 
-    /** Payment status (only relevant for teams shortlisted after Round 1) */
+    /** Payment status (for teams shortlisted after Round 1 to enter Round 2) */
     paymentStatus: {
       type: String,
       enum: ['Not Required', 'Pending', 'Submitted', 'Verified', 'Rejected'],
@@ -97,10 +97,21 @@ const teamSchema = new mongoose.Schema(
     },
 
     /**
-     * Payment amount set by admin when shortlisting.
-     * NOT fixed — admin enters this per team.
+     * Round 2 payment amount set from common Round 2 fee.
      */
     paymentAmount: {
+      type: Number,
+    },
+
+    /** Round 3 payment status (for teams advanced to Round 3 on-site hackathon) */
+    round3PaymentStatus: {
+      type: String,
+      enum: ['Not Required', 'Pending', 'Submitted', 'Verified', 'Rejected'],
+      default: 'Not Required',
+    },
+
+    /** Round 3 payment amount set from common Round 3 fee */
+    round3PaymentAmount: {
       type: Number,
     },
 

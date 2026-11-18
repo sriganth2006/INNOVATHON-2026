@@ -19,6 +19,9 @@ const {
   reassignTeamMentor,
   listSubmissions,
   getAdminSubmissionDetails,
+  shortlistRound1Teams,
+  evaluateRound2Teams,
+  manageRound3Finalists,
 } = require('../controllers/adminController');
 
 const {
@@ -27,6 +30,10 @@ const {
   mentorIdParamValidator,
   studentListQueryValidator,
 } = require('../validators/adminValidators');
+const {
+  batchShortlistValidator,
+  evaluateRound2Validator,
+} = require('../validators/paymentValidators');
 
 const { validate } = require('../middleware/validateMiddleware');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
@@ -49,5 +56,10 @@ router.patch('/teams/:id/mentor', reassignTeamMentor);
 // Submission management
 router.get('/submissions', listSubmissions);
 router.get('/submissions/:submissionId', getAdminSubmissionDetails);
+
+// Round management & Evaluation
+router.post('/rounds/round1/shortlist', batchShortlistValidator, validate, shortlistRound1Teams);
+router.post('/rounds/round2/evaluate', evaluateRound2Validator, validate, evaluateRound2Teams);
+router.post('/rounds/round3/evaluate', manageRound3Finalists);
 
 module.exports = router;

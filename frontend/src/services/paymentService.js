@@ -1,0 +1,106 @@
+/**
+ * paymentService.js — Frontend API service for payments and round management.
+ */
+
+import api from './api';
+
+const paymentService = {
+  // ── Student Payment Methods ───────────────────────────────────────────────
+  getMyTeamPayment: async (round) => {
+    const res = await api.get('/payments/my-team', {
+      params: round ? { round } : {},
+    });
+    return res.data;
+  },
+
+  submitPaymentProof: async (formData) => {
+    const res = await api.post('/payments/submit', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  getPaymentScreenshotUrl: (paymentId) => {
+    const token = localStorage.getItem('token');
+    return `/api/payments/${paymentId}/screenshot?token=${encodeURIComponent(token || '')}`;
+  },
+
+  // ── Admin Payment Methods ─────────────────────────────────────────────────
+  listPayments: async (params) => {
+    const res = await api.get('/payments', { params });
+    return res.data;
+  },
+
+  verifyPayment: async (paymentId) => {
+    const res = await api.patch(`/payments/${paymentId}/verify`);
+    return res.data;
+  },
+
+  rejectPayment: async (paymentId, rejectionReason) => {
+    const res = await api.patch(`/payments/${paymentId}/reject`, { rejectionReason });
+    return res.data;
+  },
+
+  // ── Admin Round Management Pipeline ───────────────────────────────────────
+  shortlistRound1: async (teams) => {
+    const res = await api.post('/admin/rounds/round1/shortlist', { teams });
+    return res.data;
+  },
+
+  evaluateRound2: async (teams) => {
+    const res = await api.post('/admin/rounds/round2/evaluate', { teams });
+    return res.data;
+  },
+
+  evaluateRound3: async (teams) => {
+    const res = await api.post('/admin/rounds/round3/evaluate', { teams });
+    return res.data;
+  },
+
+  // ── Settings (QR & Venue) ─────────────────────────────────────────────────
+  uploadPaymentQr: async (formData) => {
+    const res = await api.post('/settings/payment-qr', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  getPaymentQrUrl: () => {
+    const token = localStorage.getItem('token');
+    return `/api/settings/payment-qr?token=${encodeURIComponent(token || '')}`;
+  },
+
+  updateRound3Venue: async (venueData) => {
+    const res = await api.put('/settings/round3-venue', venueData);
+    return res.data;
+  },
+
+  getRound3Venue: async () => {
+    const res = await api.get('/settings/round3-venue');
+    return res.data;
+  },
+
+  // ── Round 2 Common Fee ────────────────────────────────────────────────────
+  getRound2Fee: async () => {
+    const res = await api.get('/settings/round2-fee');
+    return res.data;
+  },
+
+  updateRound2Fee: async (round2Fee) => {
+    const res = await api.put('/settings/round2-fee', { round2Fee });
+    return res.data;
+  },
+
+  // ── Round 3 Common Fee ────────────────────────────────────────────────────
+  getRound3Fee: async () => {
+    const res = await api.get('/settings/round3-fee');
+    return res.data;
+  },
+
+  updateRound3Fee: async (round3Fee) => {
+    const res = await api.put('/settings/round3-fee', { round3Fee });
+    return res.data;
+  },
+};
+
+export default paymentService;

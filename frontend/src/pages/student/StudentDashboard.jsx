@@ -3,11 +3,12 @@
  */
 
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { authService } from '../../services/authService';
 import TeamManagement from './TeamManagement';
 import toast from 'react-hot-toast';
-import { User, LogOut, Edit2, Lock, ShieldCheck, Users, Award, BookOpen, School, Phone, Calendar } from 'lucide-react';
+import { User, LogOut, Edit2, Lock, ShieldCheck, Users, Award, BookOpen, School, Phone, Calendar, CreditCard, Layers, MapPin } from 'lucide-react';
 
 export default function StudentDashboard() {
   const { user, logout, refreshUser } = useAuth();
@@ -157,6 +158,38 @@ export default function StudentDashboard() {
           </div>
         </div>
 
+        {/* Student Navigation Bar */}
+        <div className="flex flex-wrap gap-2.5 mb-8">
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold transition shadow-lg shadow-indigo-600/30"
+          >
+            <Users className="w-3.5 h-3.5 mr-1.5" />
+            My Team & Dashboard
+          </Link>
+          <Link
+            to="/student/payment"
+            className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white text-xs font-semibold transition"
+          >
+            <CreditCard className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />
+            Round 2 Payment Proof
+          </Link>
+          <Link
+            to="/student/round2"
+            className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white text-xs font-semibold transition"
+          >
+            <Layers className="w-3.5 h-3.5 mr-1.5 text-purple-400" />
+            Round 2 Technical Submission
+          </Link>
+          <Link
+            to="/student/round3"
+            className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white text-xs font-semibold transition"
+          >
+            <MapPin className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
+            Round 3 On-Site Logistics
+          </Link>
+        </div>
+
         {/* Dashboard Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Profile Card */}
@@ -227,23 +260,29 @@ export default function StudentDashboard() {
                 <div className="w-2 h-2 mt-1.5 rounded-full bg-indigo-400 animate-pulse"></div>
                 <div>
                   <div className="text-xs font-semibold text-slate-200">Round 1: Idea Concept</div>
-                  <div className="text-[11px] text-slate-400">Free submission. Opens in Phase 5.</div>
+                  <div className="text-[11px] text-slate-400">Free concept paper submission (PDF/Drive).</div>
                 </div>
               </div>
-              <div className="flex items-start space-x-3 p-3 bg-slate-800/20 rounded-lg border border-slate-800/50 opacity-60">
-                <div className="w-2 h-2 mt-1.5 rounded-full bg-slate-600"></div>
-                <div>
-                  <div className="text-xs font-semibold text-slate-400">Round 2: Prototype</div>
-                  <div className="text-[11px] text-slate-500">Shortlisted teams only. Static QR payment.</div>
+              <Link to="/student/payment" className="block hover:opacity-90 transition">
+                <div className="flex items-start space-x-3 p-3 bg-slate-800/40 rounded-lg border border-slate-800 hover:border-slate-700">
+                  <div className="w-2 h-2 mt-1.5 rounded-full bg-emerald-400"></div>
+                  <div>
+                    <div className="text-xs font-semibold text-emerald-400 flex items-center space-x-1">
+                      <span>Round 2: Prototype & Payment</span>
+                    </div>
+                    <div className="text-[11px] text-slate-400">Shortlisted teams submit UPI proof & prototype.</div>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-start space-x-3 p-3 bg-slate-800/20 rounded-lg border border-slate-800/50 opacity-60">
-                <div className="w-2 h-2 mt-1.5 rounded-full bg-slate-600"></div>
-                <div>
-                  <div className="text-xs font-semibold text-slate-400">Round 3: Grand Finale</div>
-                  <div className="text-[11px] text-slate-500">24-hour on-campus hackathon at SRIT CSE.</div>
+              </Link>
+              <Link to="/student/round3" className="block hover:opacity-90 transition">
+                <div className="flex items-start space-x-3 p-3 bg-slate-800/40 rounded-lg border border-slate-800 hover:border-slate-700">
+                  <div className="w-2 h-2 mt-1.5 rounded-full bg-purple-400"></div>
+                  <div>
+                    <div className="text-xs font-semibold text-purple-400">Round 3: Grand Finale</div>
+                    <div className="text-[11px] text-slate-400">24-hour on-campus hackathon at SRIT CSE.</div>
+                  </div>
                 </div>
-              </div>
+              </Link>
             </div>
           </div>
         </div>

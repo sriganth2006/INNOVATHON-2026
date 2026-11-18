@@ -20,11 +20,16 @@ const { sendSuccess, sendError } = require('../utils/apiResponse');
 const { runInTransaction } = require('../utils/transactionHelper');
 const {
   verifyPdfMagicBytes,
+  verifyRound2DocumentMagicBytes,
   validateGoogleDriveUrl,
   resolveContainedFilePath,
   sanitizeDownloadFilename,
 } = require('../utils/fileSecurity');
-const { UPLOAD_DIR } = require('../middleware/uploadMiddleware');
+const {
+  UPLOAD_DIR,
+  UPLOAD_ROUND1_DIR,
+  UPLOAD_ROUND2_DIR,
+} = require('../middleware/uploadMiddleware');
 
 /**
  * Helper to check Round 1 admin toggle and deadline timestamp
@@ -44,6 +49,31 @@ async function checkRound1OpenAndDeadline() {
       return {
         allowed: false,
         message: `Round 1 submission deadline has passed (${deadline.toLocaleString('en-IN')}).`,
+      };
+    }
+  }
+
+  return { allowed: true, settings };
+}
+
+/**
+ * Helper to check Round 2 admin toggle and deadline timestamp
+ */
+async function checkRound2OpenAndDeadline() {
+  const settings = await HackathonSettings.findOne({ key: 'default' });
+  if (settings && settings.round2Open === false) {
+    return {
+      allowed: false,
+      message: 'Round 2 submissions are currently closed by the administrator.',
+    };
+  }
+
+  if (settings?.round2Deadline) {
+    const deadline = new Date(settings.round2Deadline);
+    if (Date.now() > deadline.getTime()) {
+      return {
+        allowed: false,
+        message: `Round 2 submission deadline has passed (${deadline.toLocaleString('en-IN')}).`,
       };
     }
   }
@@ -492,18 +522,19 @@ const streamDocumentFile = asyncHandler(async (req, res) => {
     return sendError(res, 'Access denied: you are not authorized to view this document.', null, 403);
   }
 
-  // Resolve and verify filesystem containment
+  // Resolve and verify filesystem containment based on round
+  const baseDir = submission.round === 2 ? UPLOAD_ROUND2_DIR : UPLOAD_ROUND1_DIR;
   let resolvedPath;
   try {
-    resolvedPath = resolveContainedFilePath(UPLOAD_DIR, file.storedName);
+    resolvedPath = resolveContainedFilePath(baseDir, file.storedName);
     await fs.promises.access(resolvedPath, fs.constants.R_OK);
   } catch (err) {
     return sendError(res, 'Document file not found on storage server.', null, 404);
   }
 
-  const downloadName = sanitizeDownloadFilename(file.originalName);
+  const downloadName = sanitizeDownloadFilename(file.originalName, 'submission-document');
 
-  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Type', file.mimeType || 'application/octet-stream');
   res.setHeader('Content-Disposition', `inline; filename="${downloadName}"`);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -512,9 +543,327 @@ const streamDocumentFile = asyncHandler(async (req, res) => {
   fileStream.pipe(res);
 });
 
+/**
+ * @desc    Submit initial Round 2 technical implementation & architecture
+ * @route   POST /api/submissions/round2
+ * @access  Auth (Student Leader, verified email, verified payment)
+ */
+const submitRound2 = asyncHandler(async (req, res) => {
+  const user = req.user;
+
+  // 1. Email verification check
+  if (!user.isVerified) {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, 'Please verify your email address via OTP before submitting Round 2.', null, 403);
+  }
+
+  // 2. Deadline and round2Open check
+  const deadlineStatus = await checkRound2OpenAndDeadline();
+  if (!deadlineStatus.allowed) {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, deadlineStatus.message, null, 400);
+  }
+
+  // 3. Authoritative team lookup
+  const team = await Team.findOne({ members: user._id });
+  if (!team) {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, 'You are not registered with any hackathon team.', null, 400);
+  }
+
+  // 4. Leader check
+  if (team.leader.toString() !== user._id.toString()) {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, 'Access denied. Only the Team Leader can submit Round 2.', null, 403);
+  }
+
+  // 5. Payment gate
+  if (team.paymentStatus !== 'Verified') {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(
+      res,
+      'Access denied: Round 2 submission requires a verified registration payment.',
+      null,
+      403
+    );
+  }
+
+  // 6. Round eligibility check
+  if (team.currentRound < 2) {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, 'Your team has not advanced to Round 2 yet.', null, 400);
+  }
+
+  // 7. Check if Round 2 submission already exists
+  const existingRound2 = await Submission.findOne({ team: team._id, round: 2 });
+  if (existingRound2) {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(
+      res,
+      'Round 2 has already been submitted for your team. Please use the edit endpoint to make updates.',
+      null,
+      400
+    );
+  }
+
+  // 8. Document source verification
+  const hasFile = !!req.file;
+  const hasDriveLink = !!(req.body.driveLink && req.body.driveLink.trim());
+
+  if (!hasFile && !hasDriveLink) {
+    return sendError(
+      res,
+      'At least one technical document source is required: upload an architecture document/archive (max 25 MB) or provide a valid demo/repository URL.',
+      null,
+      400
+    );
+  }
+
+  // 9. Magic bytes verification for technical document
+  if (hasFile) {
+    const isValidFormat = await verifyRound2DocumentMagicBytes(req.file.path, req.file.originalname);
+    if (!isValidFormat) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+      return sendError(
+        res,
+        'Invalid file format or signature for Round 2 document. Allowed: PDF, PPTX, DOCX, DOC, PPT, ZIP.',
+        null,
+        400
+      );
+    }
+  }
+
+  const {
+    languages,
+    frameworks,
+    toolsTechnologies,
+    implementationApproach,
+    technicalArchitecture,
+    driveLink,
+  } = req.body;
+
+  // Retrieve title from Round 1 submission if not passed
+  let submissionTitle = req.body.title || req.body.projectTitle;
+  if (!submissionTitle) {
+    const round1Sub = await Submission.findOne({ team: team._id, round: 1 });
+    submissionTitle = round1Sub?.title || `${team.teamName} Technical Implementation`;
+  }
+
+  const files = [];
+  if (hasFile) {
+    files.push({
+      originalName: req.file.originalname,
+      storedName: req.file.filename,
+      subfolder: 'submissions/round2',
+      mimeType: req.file.mimetype,
+      size: req.file.size,
+      uploadedAt: new Date(),
+    });
+  }
+
+  let createdSubmission;
+  try {
+    await runInTransaction(async (session) => {
+      const [submission] = await Submission.create(
+        [
+          {
+            team: team._id,
+            round: 2,
+            title: submissionTitle.trim(),
+            abstract: `Round 2 Technical Architecture: ${team.teamName}`,
+            problemStatement: `Implementation for ${team.domain || 'hackathon track'}`,
+            proposedSolution: technicalArchitecture.trim(),
+            techStack: `${languages.trim()}, ${frameworks.trim()}`,
+            languages: languages.trim(),
+            frameworks: frameworks.trim(),
+            toolsTechnologies: toolsTechnologies.trim(),
+            implementationApproach: implementationApproach.trim(),
+            technicalArchitecture: technicalArchitecture.trim(),
+            driveLink: hasDriveLink ? driveLink.trim() : null,
+            files,
+            mentorFeedback: [],
+            status: 'Under Review',
+            submittedBy: user._id,
+            submittedAt: new Date(),
+            lastEditedAt: null,
+          },
+        ],
+        { session }
+      );
+      createdSubmission = submission;
+    });
+  } catch (err) {
+    if (hasFile) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+    }
+    const status = err.statusCode || 500;
+    return sendError(res, err.message || 'Round 2 submission failed.', null, status);
+  }
+
+  return sendSuccess(
+    res,
+    'Round 2 technical submission created successfully.',
+    { submission: createdSubmission },
+    201
+  );
+});
+
+/**
+ * @desc    Edit Round 2 technical submission before deadline
+ * @route   PUT /api/submissions/round2
+ * @access  Auth (Student Leader, verified email, verified payment)
+ */
+const editRound2 = asyncHandler(async (req, res) => {
+  const user = req.user;
+
+  if (!user.isVerified) {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, 'Please verify your email address before editing Round 2.', null, 403);
+  }
+
+  const deadlineStatus = await checkRound2OpenAndDeadline();
+  if (!deadlineStatus.allowed) {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, deadlineStatus.message, null, 400);
+  }
+
+  const team = await Team.findOne({ members: user._id });
+  if (!team) {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, 'You are not registered with any hackathon team.', null, 400);
+  }
+
+  if (team.leader.toString() !== user._id.toString()) {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, 'Access denied. Only the Team Leader can edit Round 2.', null, 403);
+  }
+
+  if (team.paymentStatus !== 'Verified') {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, 'Access denied: Round 2 requires verified payment.', null, 403);
+  }
+
+  const existingSubmission = await Submission.findOne({ team: team._id, round: 2 });
+  if (!existingSubmission) {
+    if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, 'No Round 2 submission found for your team.', null, 404);
+  }
+
+  const hasNewFile = !!req.file;
+  if (hasNewFile) {
+    const isValidFormat = await verifyRound2DocumentMagicBytes(req.file.path, req.file.originalname);
+    if (!isValidFormat) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+      return sendError(
+        res,
+        'Invalid file format or signature for Round 2 document. Allowed: PDF, PPTX, DOCX, DOC, PPT, ZIP.',
+        null,
+        400
+      );
+    }
+  }
+
+  const {
+    languages,
+    frameworks,
+    toolsTechnologies,
+    implementationApproach,
+    technicalArchitecture,
+    driveLink,
+  } = req.body;
+
+  const oldStoredFilename =
+    existingSubmission.files && existingSubmission.files.length > 0
+      ? existingSubmission.files[0].storedName
+      : null;
+
+  let updatedSubmission;
+  try {
+    await runInTransaction(async (session) => {
+      const subToUpdate = await Submission.findById(existingSubmission._id).session(session);
+      if (!subToUpdate) throw new Error('Submission record not found.');
+
+      if (languages) subToUpdate.languages = languages.trim();
+      if (frameworks) subToUpdate.frameworks = frameworks.trim();
+      if (toolsTechnologies) subToUpdate.toolsTechnologies = toolsTechnologies.trim();
+      if (implementationApproach) subToUpdate.implementationApproach = implementationApproach.trim();
+      if (technicalArchitecture) subToUpdate.technicalArchitecture = technicalArchitecture.trim();
+      if (driveLink !== undefined) subToUpdate.driveLink = driveLink ? driveLink.trim() : null;
+
+      if (hasNewFile) {
+        subToUpdate.files = [
+          {
+            originalName: req.file.originalname,
+            storedName: req.file.filename,
+            subfolder: 'submissions/round2',
+            mimeType: req.file.mimetype,
+            size: req.file.size,
+            uploadedAt: new Date(),
+          },
+        ];
+      }
+
+      subToUpdate.status = 'Under Review';
+      subToUpdate.lastEditedAt = new Date();
+      await subToUpdate.save({ session });
+      updatedSubmission = subToUpdate;
+    });
+
+    // Safely delete previous file ONLY after transaction commits
+    if (hasNewFile && oldStoredFilename) {
+      const oldFilePath = path.join(UPLOAD_ROUND2_DIR, oldStoredFilename);
+      if (fs.existsSync(oldFilePath)) {
+        await fs.promises.unlink(oldFilePath).catch(() => {});
+      }
+    }
+  } catch (err) {
+    if (hasNewFile) {
+      await fs.promises.unlink(req.file.path).catch(() => {});
+    }
+    const status = err.statusCode || 500;
+    return sendError(res, err.message || 'Round 2 edit failed.', null, status);
+  }
+
+  return sendSuccess(res, 'Round 2 technical submission updated successfully.', {
+    submission: updatedSubmission,
+  });
+});
+
+/**
+ * @desc    Get current student's team Round 2 submission details
+ * @route   GET /api/submissions/round2/my-team
+ * @access  Auth (Student)
+ */
+const getMyTeamRound2Submission = asyncHandler(async (req, res) => {
+  const user = req.user;
+
+  const team = await Team.findOne({ members: user._id });
+  if (!team) {
+    return sendError(res, 'You are not registered with any hackathon team.', null, 400);
+  }
+
+  const submission = await Submission.findOne({ team: team._id, round: 2 }).populate(
+    'mentorFeedback.mentor',
+    'mentorId fullName department designation'
+  );
+
+  const isLeader = team.leader.toString() === user._id.toString();
+
+  return sendSuccess(res, 'Round 2 team submission retrieved.', {
+    hasSubmitted: !!submission,
+    isLeader,
+    paymentStatus: team.paymentStatus,
+    currentRound: team.currentRound,
+    submission,
+  });
+});
+
 module.exports = {
   submitRound1,
   editRound1,
   getMyTeamSubmission,
+  submitRound2,
+  editRound2,
+  getMyTeamRound2Submission,
   streamDocumentFile,
 };

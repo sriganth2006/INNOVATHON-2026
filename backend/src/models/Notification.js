@@ -76,12 +76,16 @@ const notificationSchema = new mongoose.Schema(
 // ── Pre-validate hook: enforce conditional required fields ────────────────────
 notificationSchema.pre('validate', function (next) {
   if (this.scope === 'student' && !this.recipientUser) {
-    return next(new Error('recipientUser is required when scope is "student"'));
+    const err = new Error('recipientUser is required when scope is "student"');
+    if (typeof next === 'function') return next(err);
+    throw err;
   }
   if (this.scope === 'team' && !this.recipientTeam) {
-    return next(new Error('recipientTeam is required when scope is "team"'));
+    const err = new Error('recipientTeam is required when scope is "team"');
+    if (typeof next === 'function') return next(err);
+    throw err;
   }
-  next();
+  if (typeof next === 'function') next();
 });
 
 // ── Indexes ───────────────────────────────────────────────────────────────────

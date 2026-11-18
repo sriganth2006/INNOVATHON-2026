@@ -15,7 +15,7 @@
 | 3 | Admin and Mentor Management | COMPLETED | 2026-11-18 |
 | 4 | Team Management | COMPLETED | 2026-11-18 |
 | 5 | Round 1 Submissions | COMPLETED | 2026-11-18 |
-| 6 | Payments and Round 2 / Round 3 Management | NOT STARTED | — |
+| 6 | Payments and Round 2 / Round 3 Management | COMPLETED | 2026-11-18 |
 | 7 | Results and Email Notifications | NOT STARTED | — |
 | 8 | CSV/PDF Exports and Guidelines | NOT STARTED | — |
 | 9 | Public Pages and Responsive UI | NOT STARTED | — |
@@ -358,17 +358,99 @@
 ---
 
 ### Phase 6: Payments and Round 2 / Round 3 Management
-- **Status:** NOT STARTED
+- **Status:** COMPLETED
 - **Completion Notes:**
-  - _Pending implementation._
+  - **Payment Service Layer**: Designed and implemented extensible `PaymentService` architecture with `ManualUpiPaymentProvider` implementing `PaymentProvider` interface (`submitProof`, `verifyPayment`, `rejectPayment`), ensuring zero breaking changes to routes or controllers when future gateways (e.g. Razorpay) are connected.
+  - **Round 1 Shortlisting & Dynamic Fee**: Implemented `POST /api/admin/rounds/round1/shortlist` allowing batch or single team evaluation with custom per-team fee (₹100 to ₹50,000; not fixed in settings). Strictly guards against fee modification once student payment proof is submitted or verified.
+  - **Static UPI QR Management**: Implemented `POST /api/settings/payment-qr` for administrator QR image upload with file-signature verification (PNG, JPEG, WEBP magic bytes), private server storage in `backend/uploads/settings/qr/`, and authorized streaming (`GET /api/settings/payment-qr`) with `Cache-Control: private, no-store`.
+  - **Student Payment Submission**: Implemented `POST /api/payments/submit` and `/submit-proof` for team leaders submitting transaction UTR and screenshot proof (max 5 MB) with magic bytes validation. Enforced partial unique index on `{ transactionId: 1 }` filtered to active/verified payments (`status: { $in: ['Submitted', 'Verified'] }`), blocking concurrent race replay attacks while allowing resubmission when rejected.
+  - **Payment Audit & Verification**: Implemented admin payment management (`GET /api/payments`) with status filtering (`Submitted`, `Verified`, `Rejected`) and authorized screenshot streaming (`GET /api/payments/:paymentId/screenshot`). Multi-document transactions (`runInTransaction`) ensure atomicity for payment verification (`status: 'Verified'`, `team.paymentStatus: 'Verified'`, `team.currentRound: 2`) and rejection (recording `rejectionReason`, setting `Rejected`, and preserving full audit trail). Post-commit team notifications are reliably dispatched.
+  - **Round 2 Gating & Deadlines**: Implemented strict authorization checks locking Round 2 for unverified teams (`team.paymentStatus === 'Verified'`), non-leaders (403), or when `round2Open === false` or past `round2Deadline`.
+  - **Round 2 Technical Submission & Safe File Replacement**: Handled 5 technical fields (`languages`, `frameworks`, `toolsTechnologies`, `implementationApproach`, `technicalArchitecture`), 25 MB file upload (PDF, PPTX, DOCX, DOC, PPT, ZIP with magic bytes check; zero ZIP extraction; path traversal defense), and live demo / repo URL. Editing employs transactional rollback protection, only unlinking old files after database update succeeds.
+  - **Mentor Review & Feedback**: Updated `backend/src/controllers/mentorController.js` and `frontend/src/pages/mentor/MentorSubmissions.jsx` with tab switcher for Round 1 concepts vs Round 2 technical submissions and feedback comment posting (`Feedback Provided`).
+  - **Round 3 On-Site Logistics & Finalist Awards**: Implemented venue configuration (`PUT /api/settings/round3-venue`) for 24-hour on-campus hackathon guidelines, admin evaluation advancing qualifiers to Round 3 (`currentRound: 3`, `status: 'Qualified for Next Round'`), and finalist designation / rank awards (`Winner`, `First Runner-Up`, etc.) stored in `RoundResult`. Preserved `Submission` round schema strictly to `[1, 2]`.
+  - **Frontend User Interfaces**:
+    - `PaymentPage.jsx`: Dynamic shortlisted fee, static QR code viewer, UPI ID copy, UTR input, screenshot uploader, status badges, rejection reason display, and resubmission.
+    - `Round2Submission.jsx`: Locked state for unverified teams, unlocked 5 technical fields, 25 MB uploader, demo link, and mentor feedback history.
+    - `Round3Info.jsx`: Locked state for non-qualifiers, unlocked venue details, reporting time, countdown, 24-hr guidelines, and finalist badge.
+    - `AdminRoundManagement.jsx`: 4-tab unified interface (Round 1 shortlisting modal with ₹ amount input, Payment audit with screenshot modal & verify/reject actions, Round 2 evaluation, Round 3 logistics configuration & Finalist awards).
+    - `MentorSubmissions.jsx`: Tab switcher for Round 1 concepts vs Round 2 technical submissions with full inspection modal.
+    - `DashboardLayout.jsx` and `StudentDashboard.jsx`: Navigation items and interactive competition roadmap cards.
 - **Files Created / Modified:**
-  - _None yet._
+  - `backend/src/models/HackathonSettings.js` (Added `round2Fee`, `round3Fee`, `round2Open`, `round2Deadline`, `round3Venue`)
+  - `backend/src/models/Team.js` (Added `paymentStatus`, `paymentAmount`, `round3PaymentStatus`, `round3PaymentAmount`)
+  - `backend/src/models/Payment.js` (Added `round` enum [2, 3], compound & status indexes)
+  - `backend/src/models/Notification.js` (Fixed Mongoose 8 compatible pre-validate hook)
+  - `backend/src/utils/fileSecurity.js` (Added `verifyImageMagicBytes`, `verifyRound2DocumentMagicBytes`, relaxed server-generated pattern containment)
+  - `backend/src/middleware/uploadMiddleware.js` (Configured distinct upload dirs: `UPLOAD_ROUND1_DIR`, `UPLOAD_ROUND2_DIR`, `UPLOAD_QR_DIR`, `UPLOAD_PAYMENT_DIR`)
+  - `backend/src/middleware/errorMiddleware.js` (Operational error handling supporting `err.statusCode`)
+  - `backend/src/services/paymentService.js` (Multi-round `ManualUpiPaymentProvider`, duplicate UTR cross-round prevention, independent round proof submission, verification, and rejection)
+  - `backend/src/validators/paymentValidators.js` (Added `evaluateRound2Validator`, updated `batchShortlistValidator` disallowing individual fee overrides)
+  - `backend/src/controllers/paymentController.js` (Added round filtering to payment listing, verification, and proof submission)
+  - `backend/src/routes/paymentRoutes.js` (Mounted `/api/payments` endpoints)
+  - `backend/src/controllers/adminController.js` (Enforced common `round2Fee` on Round 1 shortlisting and common `round3Fee` on Round 2 evaluation, rejecting individual fee overrides)
+  - `backend/src/routes/adminRoutes.js` (Mounted `/rounds/round1/shortlist`, `/rounds/round2/evaluate`, `/rounds/round3/evaluate`)
+  - `backend/src/controllers/settingsController.js` (Added `getRound2Fee`, `updateRound2Fee`, `getRound3Fee`, `updateRound3Fee`, fee locking validation, QR upload/streaming, Round 3 venue)
+  - `backend/src/routes/settingsRoutes.js` (Mounted `/round2-fee`, `/round3-fee`, `/payment-qr`, `/round3-venue`)
+  - `backend/src/controllers/submissionController.js` (Added `submitRound2`, `editRound2`, `getMyTeamRound2Submission`, updated document streaming)
+  - `backend/src/routes/submissionRoutes.js` (Mounted `/round2` submission and edit routes)
+  - `backend/src/controllers/mentorController.js` (Updated `getAssignedSubmissions` to support filtering by round)
+  - `frontend/src/services/paymentService.js` (Added Round 2 and Round 3 fee methods, multi-round proof submission and listing)
+  - `frontend/src/services/submissionService.js` (Added Round 2 student and mentor methods)
+  - `frontend/src/pages/student/PaymentPage.jsx` (Dual-tab student payment interface for Round 2 and Round 3)
+  - `frontend/src/pages/student/Round2Submission.jsx` (Created student Round 2 technical submission UI)
+  - `frontend/src/pages/student/Round3Info.jsx` (Created student Round 3 on-site info UI with payment gating)
+  - `frontend/src/pages/admin/AdminRoundManagement.jsx` (Unified 4-tab admin management with Round 2 and Round 3 fee controls, lock indicators, round-filtered payments, and finalist selection)
+  - `frontend/src/pages/mentor/MentorSubmissions.jsx` (Added Round 1/2 tab switcher and technical submission inspection modal)
+  - `frontend/src/pages/student/StudentDashboard.jsx` (Added student navigation bar and interactive roadmap links)
+  - `frontend/src/layouts/DashboardLayout.jsx` (Added Admin navigation item for `Rounds & Payments`)
+  - `frontend/src/App.jsx` (Mounted routes for `/student/payment`, `/student/round2`, `/student/round3`, and `/admin/rounds`)
+  - `backend/tests/phase6_integration_test.js` (Created and updated 32-scenario automated integration test suite)
 - **Dependencies Installed:**
-  - _None yet._
+  - None required (reused existing Multer, Mongoose, Express, and native Node.js crypto/buffer tools).
 - **Tests Performed & Actual Results:**
-  - _Not yet tested._
+  - **Phase 6 Automated Integration Suite** (`node tests/phase6_integration_test.js`):
+    - Test 1: Admin QR upload (valid PNG magic bytes): PASSED (200)
+    - Test 2: QR magic bytes security (fake PNG signature rejected): PASSED (400)
+    - Test 3: Common Round 2 fee enforcement (disallow individual fees, read common fee from HackathonSettings): PASSED (400 for individual fee, 200 for settings update, 200 for batch shortlist with common fee applied to all teams)
+    - Test 4: Prevent Round 2 fee modification post-shortlisting: PASSED (400 - Fee is locked)
+    - Test 5: Teamless / non-leader payment rejection: PASSED (403/400)
+    - Test 6: Un-shortlisted team payment rejection: PASSED (400)
+    - Test 7: Invalid transaction ID format: PASSED (400)
+    - Test 8: Missing payment screenshot: PASSED (400)
+    - Test 9: Spoofed screenshot MIME rejection: PASSED (400)
+    - Test 10: Screenshot size limit >5MB: PASSED (400)
+    - Test 11: Successful Round 2 payment submission: PASSED (201, status: 'Submitted')
+    - Test 12: Concurrent duplicate transaction ID race condition: PASSED (strictly one 201, other 409)
+    - Test 13: Unauthorized QR and screenshot access: PASSED (cross-team 403, authorized 200 with `Cache-Control: private, no-store`)
+    - Test 14: Admin payment verification transaction consistency: PASSED (atomic status & post-commit team notification)
+    - Test 15: Admin payment rejection flow: PASSED (rejection reason stored, status: 'Rejected')
+    - Test 16: Resubmission after rejection: PASSED (201, full audit trail preserved)
+    - Test 17: Duplicate verified transaction ID rejection: PASSED (409)
+    - Test 18: Round 2 gated on verified payment: PASSED (unverified receives 403)
+    - Test 19: Round 2 deadline enforcement: PASSED (rejected when `round2Open === false` or after deadline)
+    - Test 20: Round 2 invalid file signature rejection: PASSED (400)
+    - Test 21: Round 2 path traversal attack prevention: PASSED (traversal blocked)
+    - Test 22: Round 2 file size limit >25MB: PASSED (400)
+    - Test 23: Successful Round 2 submission: PASSED (201, round: 2, status: 'Under Review')
+    - Test 24: Round 2 file replacement rollback protection: PASSED (failed edit keeps previous file and DB record)
+    - Test 25: Round 2 mentor review: PASSED (status transitions to 'Feedback Provided')
+    - Test 26: Common Round 3 fee config & rejection of individual fee overrides: PASSED (200 for update, 400 for individual override, 200 for advancement with common fee)
+    - Test 27: Cross-round duplicate transaction ID rejection: PASSED (409 conflict when attempting to reuse verified Round 2 UTR for Round 3)
+    - Test 28: Independent Round 3 payment submission & verification: PASSED (201 for Round 3 proof, 200 for verification, team.round3PaymentStatus set to 'Verified')
+    - Test 29: Prevent Round 3 fee modification post-shortlisting: PASSED (400 - Fee is locked)
+    - Test 30: Round 3 venue gated on verified Round 3 payment: PASSED (403 when unverified, 200 when verified)
+    - Test 31: Round 3 finalist designation & winner assignment: PASSED (status set to Finalist)
+    - Test 32: End-to-end database state consistency audit: PASSED (all team, payment, submission, and settings records verified)
+    - **Total: 32 / 32 PASSED (100%)**.
+  - **Phase 5 Regression Suite** (`node tests/phase5_integration_test.js`): PASSED (26/26 tests passed).
+  - **Phase 4 Regression Suite** (`node tests/phase4_integration_test.js`): PASSED (61/61 assertions passed).
+  - **Phase 3 Regression Suite** (`node tests/phase3_integration_test.js`): PASSED (13/13 tests passed).
+  - **Phase 2 Regression Suite** (`node tests/phase2_integration_test.js`): PASSED (10/10 tests passed).
+  - **Frontend Production Build** (`npm run build` with Vite 6.2.1): PASSED (Built 2,239 modules in 8.11s with zero errors).
 - **Known Issues / Remaining Work:**
-  - _None recorded._
+  - None. Phase 6 is 100% complete and fully verified.
+  - Phase 7 (Results and Email Notifications) requires explicit user approval before starting.
 
 ---
 

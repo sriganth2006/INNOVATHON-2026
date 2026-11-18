@@ -39,6 +39,7 @@ export default function DashboardLayout() {
       { name: 'Mentors', path: '/admin/mentors', icon: GraduationCap },
       { name: 'Teams', path: '/admin/teams', icon: Shield },
       { name: 'Round 1 Submissions', path: '/admin/round1', icon: FileText },
+      { name: 'Rounds & Payments', path: '/admin/rounds', icon: Layers },
     ],
     mentor: [
       { name: 'Dashboard', path: '/mentor/dashboard', icon: LayoutDashboard },

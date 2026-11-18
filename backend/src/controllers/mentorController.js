@@ -118,7 +118,9 @@ const getAssignedSubmissions = asyncHandler(async (req, res) => {
   const teams = await Team.find({ mentor: mentorId }).select('_id');
   const teamIds = teams.map((t) => t._id);
 
-  const submissions = await Submission.find({ team: { $in: teamIds }, round: 1 })
+  const roundQuery = req.query.round ? { round: Number(req.query.round) } : {};
+
+  const submissions = await Submission.find({ team: { $in: teamIds }, ...roundQuery })
     .populate('team', 'teamId teamName domain college leader members isLocked status')
     .populate('submittedBy', 'fullName email mobile college')
     .populate('mentorFeedback.mentor', 'mentorId fullName department')
