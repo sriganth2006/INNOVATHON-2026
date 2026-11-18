@@ -1,0 +1,123 @@
+/**
+ * HackathonSettings.js — Singleton settings document for INNOVATHON 2026.
+ * Loaded via key='default'. Admin can update all fields through the settings page.
+ */
+
+'use strict';
+
+const mongoose = require('mongoose');
+
+const hackathonSettingsSchema = new mongoose.Schema(
+  {
+    /** Singleton document key — always 'default' */
+    key: {
+      type: String,
+      default: 'default',
+      unique: true,
+    },
+
+    // ── Event Identity ────────────────────────────────────────────────────────
+    eventName: { type: String, default: 'INNOVATHON 2026' },
+    tagline: { type: String, default: 'Innovate. Build. Transform.' },
+    organizer: { type: String, default: 'CraffixWeb Technologies in association with SRIT CSE' },
+    aboutText: { type: String },
+
+    // ── Team Size Rules ───────────────────────────────────────────────────────
+    teamSize: {
+      min: { type: Number, default: 4 },
+      max: { type: Number, default: 5 },
+    },
+
+    // ── Hackathon Domains ─────────────────────────────────────────────────────
+    domains: [
+      {
+        name: { type: String },
+        description: { type: String },
+        icon: { type: String },
+        _id: false,
+      },
+    ],
+
+    // ── Round Definitions ─────────────────────────────────────────────────────
+    rounds: [
+      {
+        number: { type: Number },
+        name: { type: String },
+        description: { type: String },
+        isFree: { type: Boolean },
+        _id: false,
+      },
+    ],
+
+    // ── Important Dates ───────────────────────────────────────────────────────
+    importantDates: [
+      {
+        label: { type: String },
+        date: { type: Date },
+        _id: false,
+      },
+    ],
+
+    // ── Team Rules ────────────────────────────────────────────────────────────
+    teamRules: [{ type: String }],
+
+    // ── Prizes ────────────────────────────────────────────────────────────────
+    prizes: [
+      {
+        position: { type: String },
+        reward: { type: String },
+        _id: false,
+      },
+    ],
+
+    // ── Payment ───────────────────────────────────────────────────────────────
+    /** File path / URL of the uploaded UPI QR image */
+    paymentQrPath: { type: String },
+    /** Admin UPI ID shown to participants */
+    upiId: { type: String },
+
+    // ── Guidelines PDF ────────────────────────────────────────────────────────
+    guidelinesPdfPath: { type: String },
+
+    // ── Round 3 Venue ─────────────────────────────────────────────────────────
+    round3Venue: {
+      name: { type: String },
+      address: { type: String },
+      reportingTime: { type: String },
+      date: { type: Date },
+      instructions: { type: String },
+      _id: false,
+    },
+
+    // ── Contact Info ──────────────────────────────────────────────────────────
+    contactInfo: {
+      companyName: { type: String },
+      address: { type: String },
+      email: { type: String },
+      phone: { type: String },
+      mapEmbedUrl: { type: String },
+      socialLinks: [
+        {
+          platform: { type: String },
+          url: { type: String },
+          _id: false,
+        },
+      ],
+      _id: false,
+    },
+
+    // ── Round Publication State ───────────────────────────────────────────────
+    /** List of round labels that have been published (e.g. ['Round 1']) */
+    publishedRounds: [{ type: String }],
+
+    // ── Registration Toggles ──────────────────────────────────────────────────
+    registrationOpen: { type: Boolean, default: true },
+    round1Open: { type: Boolean, default: true },
+    round2Open: { type: Boolean, default: false },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+module.exports = mongoose.model('HackathonSettings', hackathonSettingsSchema);
