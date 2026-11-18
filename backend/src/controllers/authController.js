@@ -265,6 +265,47 @@ const loginUser = asyncHandler(async (req, res) => {
 });
 
 /**
+ * @desc    Login for Mentors via Mentor ID + password
+ * @route   POST /api/auth/mentor/login
+ * @access  Public
+ */
+const loginMentor = asyncHandler(async (req, res) => {
+  const { mentorId, password } = req.body;
+  const trimmedId = (mentorId || '').trim().toUpperCase();
+
+  const mentor = await Mentor.findOne({ mentorId: trimmedId }).select('+passwordHash');
+  if (!mentor) {
+    return sendError(res, 'Invalid Mentor ID or password.', null, 401);
+  }
+
+  if (!mentor.isActive) {
+    return sendError(res, 'Your mentor account has been deactivated. Please contact the administrator.', null, 403);
+  }
+
+  const isMatch = await bcrypt.compare(password, mentor.passwordHash);
+  if (!isMatch) {
+    return sendError(res, 'Invalid Mentor ID or password.', null, 401);
+  }
+
+  const token = generateToken({ id: mentor._id, role: 'mentor' });
+
+  return sendSuccess(res, 'Login successful.', {
+    token,
+    user: {
+      id: mentor._id,
+      mentorId: mentor.mentorId,
+      fullName: mentor.fullName,
+      email: mentor.email,
+      role: 'mentor',
+      department: mentor.department,
+      designation: mentor.designation,
+      organization: mentor.organization,
+      mustChangePassword: mentor.mustChangePassword,
+    },
+  });
+});
+
+/**
  * @desc    Request password reset OTP
  * @route   POST /api/auth/forgot-password
  * @access  Public
@@ -473,6 +514,7 @@ module.exports = {
   verifyOtp,
   resendOtp,
   loginUser,
+  loginMentor,
   forgotPassword,
   resetPassword,
   getMe,

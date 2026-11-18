@@ -1,0 +1,458 @@
+/**
+ * adminController.js — Controller handling Administrative operations:
+ * Overview aggregations, student management, mentor lifecycle, and credential dispatch.
+ */
+
+'use strict';
+
+const bcrypt = require('bcryptjs');
+const User = require('../models/User');
+const Mentor = require('../models/Mentor');
+const Team = require('../models/Team');
+const EmailDeliveryLog = require('../models/EmailDeliveryLog');
+const asyncHandler = require('../utils/asyncHandler');
+const { sendSuccess, sendError } = require('../utils/apiResponse');
+const { generateMentorId, generateTempPassword } = require('../utils/idGenerator');
+const { sendMail } = require('../config/mailer');
+
+/**
+ * @desc    Get dashboard overview statistics and aggregations
+ * @route   GET /api/admin/overview
+ * @access  Auth (Admin)
+ */
+const getOverviewStats = asyncHandler(async (req, res) => {
+  const [
+    totalStudents,
+    verifiedStudents,
+    totalTeams,
+    totalMentors,
+    activeMentors,
+    collegeDistribution,
+    domainDistribution,
+  ] = await Promise.all([
+    User.countDocuments({ role: 'student' }),
+    User.countDocuments({ role: 'student', isVerified: true }),
+    Team.countDocuments(),
+    Mentor.countDocuments(),
+    Mentor.countDocuments({ isActive: true }),
+    User.aggregate([
+      { $match: { role: 'student', college: { $ne: null, $ne: '' } } },
+      { $group: { _id: '$college', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 15 },
+    ]),
+    Team.aggregate([
+      { $match: { domain: { $ne: null, $ne: '' } } },
+      { $group: { _id: '$domain', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+    ]),
+  ]);
+
+  return sendSuccess(res, 'Overview statistics retrieved.', {
+    totals: {
+      students: totalStudents,
+      verifiedStudents,
+      teams: totalTeams,
+      mentors: totalMentors,
+      activeMentors,
+    },
+    collegeDistribution: collegeDistribution.map((item) => ({
+      college: item._id,
+      count: item.count,
+    })),
+    domainDistribution: domainDistribution.map((item) => ({
+      domain: item._id,
+      count: item.count,
+    })),
+  });
+});
+
+/**
+ * @desc    List and search students with filters and pagination
+ * @route   GET /api/admin/students
+ * @access  Auth (Admin)
+ */
+const listStudents = asyncHandler(async (req, res) => {
+  const page = parseInt(req.query.page, 10) || 1;
+  const limit = parseInt(req.query.limit, 10) || 10;
+  const skip = (page - 1) * limit;
+
+  const query = { role: 'student' };
+
+  if (req.query.search) {
+    const s = req.query.search.trim();
+    query.$or = [
+      { fullName: { $regex: s, $options: 'i' } },
+      { email: { $regex: s, $options: 'i' } },
+      { mobile: { $regex: s, $options: 'i' } },
+    ];
+  }
+
+  if (req.query.college) {
+    query.college = { $regex: req.query.college.trim(), $options: 'i' };
+  }
+
+  if (req.query.department) {
+    query.department = { $regex: req.query.department.trim(), $options: 'i' };
+  }
+
+  if (req.query.year) {
+    query.year = parseInt(req.query.year, 10);
+  }
+
+  if (req.query.isVerified !== undefined) {
+    query.isVerified = req.query.isVerified === 'true' || req.query.isVerified === true;
+  }
+
+  if (req.query.hasTeam === 'true') {
+    query.team = { $ne: null };
+  } else if (req.query.hasTeam === 'false') {
+    query.team = null;
+  }
+
+  const [students, total] = await Promise.all([
+    User.find(query)
+      .select('-passwordHash')
+      .populate('team', 'teamId teamName domain status')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    User.countDocuments(query),
+  ]);
+
+  return sendSuccess(res, 'Students retrieved successfully.', {
+    students,
+    total,
+    page,
+    totalPages: Math.ceil(total / limit) || 1,
+  });
+});
+
+/**
+ * @desc    Create a new mentor account and dispatch credentials
+ * @route   POST /api/admin/mentors
+ * @access  Auth (Admin)
+ */
+const createMentor = asyncHandler(async (req, res) => {
+  const { fullName, email, mobile, department, designation, organization } = req.body;
+  const normalizedEmail = email.toLowerCase().trim();
+
+  // Check email uniqueness across both collections
+  const [existingMentor, existingUser] = await Promise.all([
+    Mentor.findOne({ email: normalizedEmail }),
+    User.findOne({ email: normalizedEmail }),
+  ]);
+
+  if (existingMentor || existingUser) {
+    return sendError(res, 'An account with this email address already exists.', null, 409);
+  }
+
+  // Atomically generate unique sequential Mentor ID
+  const mentorId = await generateMentorId();
+
+  // Generate strong temporary password in local memory
+  const tempPassword = generateTempPassword();
+  const passwordHash = await bcrypt.hash(tempPassword, 12);
+
+  const mentor = await Mentor.create({
+    mentorId,
+    fullName: fullName.trim(),
+    email: normalizedEmail,
+    mobile: mobile ? mobile.trim() : '',
+    department: department.trim(),
+    designation: designation ? designation.trim() : 'Mentor',
+    organization: organization ? organization.trim() : 'SRIT CSE',
+    passwordHash,
+    mustChangePassword: true,
+    isActive: true,
+    createdBy: req.user._id,
+  });
+
+  // Track delivery log
+  const deliveryKey = `mentor-credentials:${normalizedEmail}:${Date.now()}`;
+  const deliveryLog = await EmailDeliveryLog.create({
+    batchId: 'mentor-credentials',
+    deliveryKey,
+    recipientId: mentor._id,
+    recipientRole: 'mentor',
+    recipientEmail: normalizedEmail,
+    subject: 'INNOVATHON 2026 — Your Mentor Account Credentials',
+    templateType: 'mentor_welcome',
+    status: 'pending',
+    attempts: 1,
+    lastAttemptAt: new Date(),
+  });
+
+  // Dispatch credential email safely
+  const mailResult = await sendMail({
+    to: normalizedEmail,
+    subject: 'INNOVATHON 2026 — Your Mentor Account Credentials',
+    html: `
+      <div style="font-family: Arial, sans-serif; padding: 24px; background-color: #f8fafc; color: #1e293b;">
+        <h2 style="color: #4f46e5; margin-bottom: 8px;">Welcome to INNOVATHON 2026</h2>
+        <p style="font-size: 15px; margin-top: 0;">Dear ${fullName},</p>
+        <p>You have been registered as an official Hackathon Mentor by the administrative team.</p>
+        
+        <div style="margin: 20px 0; padding: 18px; background-color: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0;">
+          <p style="margin: 6px 0;"><strong>Official Mentor ID:</strong> <code style="color: #4f46e5; font-size: 16px;">${mentorId}</code></p>
+          <p style="margin: 6px 0;"><strong>Temporary Password:</strong> <code style="color: #0f172a; font-size: 16px;">${tempPassword}</code></p>
+        </div>
+
+        <p style="color: #b91c1c; font-size: 14px;"><strong>Important:</strong> You must change this temporary password upon your first login before you can access the mentor portal.</p>
+        <p style="font-size: 13px; color: #64748b; margin-top: 24px;">Please keep these credentials secure and do not share them with students.</p>
+      </div>
+    `,
+    text: `Welcome to INNOVATHON 2026. Dear ${fullName}, your Mentor ID is: ${mentorId} and your Temporary Password: ${tempPassword}. You must change your password on first login.`,
+  });
+
+  if (mailResult.success) {
+    deliveryLog.status = 'sent';
+    deliveryLog.sentAt = new Date();
+    deliveryLog.messageId = mailResult.messageId;
+    await deliveryLog.save();
+  } else {
+    deliveryLog.status = 'failed';
+    deliveryLog.errorMessage = mailResult.error;
+    await deliveryLog.save();
+  }
+
+  // STRICT RULE: Never expose tempPassword in API response or console
+  return sendSuccess(
+    res,
+    'Mentor account created successfully. Credential email dispatched.',
+    {
+      mentor: {
+        id: mentor._id,
+        mentorId: mentor.mentorId,
+        fullName: mentor.fullName,
+        email: mentor.email,
+        mobile: mentor.mobile,
+        department: mentor.department,
+        designation: mentor.designation,
+        organization: mentor.organization,
+        isActive: mentor.isActive,
+        mustChangePassword: mentor.mustChangePassword,
+      },
+      emailDelivery: {
+        status: deliveryLog.status,
+      },
+    },
+    201
+  );
+});
+
+/**
+ * @desc    List and search mentors with assigned team counts
+ * @route   GET /api/admin/mentors
+ * @access  Auth (Admin)
+ */
+const listMentors = asyncHandler(async (req, res) => {
+  const search = req.query.search ? req.query.search.trim() : '';
+
+  const matchQuery = {};
+  if (search) {
+    matchQuery.$or = [
+      { fullName: { $regex: search, $options: 'i' } },
+      { email: { $regex: search, $options: 'i' } },
+      { mentorId: { $regex: search, $options: 'i' } },
+      { department: { $regex: search, $options: 'i' } },
+    ];
+  }
+
+  // Aggregate with team count using Team.mentor reference
+  const mentors = await Mentor.aggregate([
+    { $match: matchQuery },
+    {
+      $lookup: {
+        from: 'teams',
+        localField: '_id',
+        foreignField: 'mentor',
+        as: 'assignedTeams',
+      },
+    },
+    {
+      $project: {
+        mentorId: 1,
+        fullName: 1,
+        email: 1,
+        mobile: 1,
+        department: 1,
+        designation: 1,
+        organization: 1,
+        isActive: 1,
+        mustChangePassword: 1,
+        createdAt: 1,
+        assignedTeamsCount: { $size: '$assignedTeams' },
+      },
+    },
+    { $sort: { createdAt: -1 } },
+  ]);
+
+  // Fetch recent email delivery statuses for mentors who haven't changed password
+  const mentorIds = mentors.map((m) => m._id);
+  const deliveryLogs = await EmailDeliveryLog.find({
+    recipientId: { $in: mentorIds },
+    batchId: 'mentor-credentials',
+  }).sort({ createdAt: -1 });
+
+  const deliveryMap = {};
+  for (const log of deliveryLogs) {
+    if (!deliveryMap[log.recipientId.toString()]) {
+      deliveryMap[log.recipientId.toString()] = log.status;
+    }
+  }
+
+  const enrichedMentors = mentors.map((m) => ({
+    ...m,
+    id: m._id,
+    emailDeliveryStatus: deliveryMap[m._id.toString()] || 'unknown',
+  }));
+
+  return sendSuccess(res, 'Mentors retrieved successfully.', { mentors: enrichedMentors });
+});
+
+/**
+ * @desc    Toggle mentor active status (activate / deactivate)
+ * @route   PATCH /api/admin/mentors/:id/status
+ * @access  Auth (Admin)
+ */
+const toggleMentorStatus = asyncHandler(async (req, res) => {
+  const mentor = await Mentor.findById(req.params.id);
+  if (!mentor) {
+    return sendError(res, 'Mentor not found.', null, 404);
+  }
+
+  mentor.isActive = !mentor.isActive;
+  await mentor.save();
+
+  return sendSuccess(res, `Mentor account ${mentor.isActive ? 'activated' : 'deactivated'} successfully.`, {
+    id: mentor._id,
+    mentorId: mentor.mentorId,
+    fullName: mentor.fullName,
+    isActive: mentor.isActive,
+  });
+});
+
+/**
+ * @desc    Resend temporary credentials to a mentor who has not changed password
+ * @route   POST /api/admin/mentors/:id/resend-credentials
+ * @access  Auth (Admin)
+ */
+const resendMentorCredentials = asyncHandler(async (req, res) => {
+  const mentor = await Mentor.findById(req.params.id);
+  if (!mentor) {
+    return sendError(res, 'Mentor not found.', null, 404);
+  }
+
+  if (!mentor.mustChangePassword) {
+    return sendError(
+      res,
+      'Cannot resend temporary credentials: this mentor has already logged in and configured their permanent password.',
+      null,
+      400
+    );
+  }
+
+  // Generate fresh temporary password in local memory
+  const tempPassword = generateTempPassword();
+  mentor.passwordHash = await bcrypt.hash(tempPassword, 12);
+  mentor.passwordChangedAt = new Date();
+  await mentor.save();
+
+  // Log delivery attempt
+  const deliveryKey = `mentor-credentials-resend:${mentor.email}:${Date.now()}`;
+  const deliveryLog = await EmailDeliveryLog.create({
+    batchId: 'mentor-credentials',
+    deliveryKey,
+    recipientId: mentor._id,
+    recipientRole: 'mentor',
+    recipientEmail: mentor.email,
+    subject: 'INNOVATHON 2026 — Your Mentor Account Credentials (Resent)',
+    templateType: 'mentor_welcome',
+    status: 'pending',
+    attempts: 1,
+    lastAttemptAt: new Date(),
+  });
+
+  const mailResult = await sendMail({
+    to: mentor.email,
+    subject: 'INNOVATHON 2026 — Your Mentor Account Credentials (Resent)',
+    html: `
+      <div style="font-family: Arial, sans-serif; padding: 24px; background-color: #f8fafc; color: #1e293b;">
+        <h2 style="color: #4f46e5; margin-bottom: 8px;">INNOVATHON 2026 Credentials Resent</h2>
+        <p style="font-size: 15px; margin-top: 0;">Dear ${mentor.fullName},</p>
+        <p>A fresh temporary password has been issued for your mentor account by the event administrator.</p>
+        
+        <div style="margin: 20px 0; padding: 18px; background-color: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0;">
+          <p style="margin: 6px 0;"><strong>Official Mentor ID:</strong> <code style="color: #4f46e5; font-size: 16px;">${mentor.mentorId}</code></p>
+          <p style="margin: 6px 0;"><strong>Temporary Password:</strong> <code style="color: #0f172a; font-size: 16px;">${tempPassword}</code></p>
+        </div>
+
+        <p style="color: #b91c1c; font-size: 14px;"><strong>Important:</strong> You must change this temporary password upon logging in before you can access the mentor portal.</p>
+      </div>
+    `,
+    text: `INNOVATHON 2026 Credentials Resent. Mentor ID: ${mentor.mentorId} and Temporary Password: ${tempPassword}. You must change this password upon first login.`,
+  });
+
+  if (mailResult.success) {
+    deliveryLog.status = 'sent';
+    deliveryLog.sentAt = new Date();
+    deliveryLog.messageId = mailResult.messageId;
+    await deliveryLog.save();
+  } else {
+    deliveryLog.status = 'failed';
+    deliveryLog.errorMessage = mailResult.error;
+    await deliveryLog.save();
+  }
+
+  // STRICT RULE: Never expose tempPassword in response or console
+  return sendSuccess(res, 'New temporary credentials dispatched to mentor email.', {
+    mentorId: mentor.mentorId,
+    email: mentor.email,
+    emailDelivery: {
+      status: deliveryLog.status,
+    },
+  });
+});
+
+/**
+ * @desc    Get detailed activity and assigned teams for a mentor
+ * @route   GET /api/admin/mentors/:id/activity
+ * @access  Auth (Admin)
+ */
+const getMentorActivity = asyncHandler(async (req, res) => {
+  const mentor = await Mentor.findById(req.params.id);
+  if (!mentor) {
+    return sendError(res, 'Mentor not found.', null, 404);
+  }
+
+  const assignedTeams = await Team.find({ mentor: mentor._id })
+    .populate('leader', 'fullName email mobile college')
+    .populate('members', 'fullName email college')
+    .sort({ createdAt: -1 });
+
+  return sendSuccess(res, 'Mentor activity details retrieved.', {
+    mentor: {
+      id: mentor._id,
+      mentorId: mentor.mentorId,
+      fullName: mentor.fullName,
+      email: mentor.email,
+      department: mentor.department,
+      designation: mentor.designation,
+      organization: mentor.organization,
+      isActive: mentor.isActive,
+    },
+    teams: assignedTeams,
+    totalTeams: assignedTeams.length,
+  });
+});
+
+module.exports = {
+  getOverviewStats,
+  listStudents,
+  createMentor,
+  listMentors,
+  toggleMentorStatus,
+  resendMentorCredentials,
+  getMentorActivity,
+};

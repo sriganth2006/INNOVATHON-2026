@@ -9,7 +9,15 @@ import ApplyPage from './pages/public/ApplyPage';
 import LoginPage from './pages/public/LoginPage';
 import ForgotPasswordPage from './pages/public/ForgotPasswordPage';
 import StudentDashboard from './pages/student/StudentDashboard';
-import AdminDashboard from './pages/admin/AdminDashboard';
+
+import DashboardLayout from './layouts/DashboardLayout';
+import AdminOverview from './pages/admin/AdminOverview';
+import AdminStudents from './pages/admin/AdminStudents';
+import AdminMentors from './pages/admin/AdminMentors';
+
+import MentorForcePasswordChange from './pages/mentor/MentorForcePasswordChange';
+import MentorDashboard from './pages/mentor/MentorDashboard';
+import MentorProfile from './pages/mentor/MentorProfile';
 
 function App() {
   return (
@@ -34,23 +42,53 @@ function App() {
 
           {/* Student Protected Routes */}
           <Route
-            path="/student/dashboard"
+            path="/dashboard"
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <StudentDashboard />
               </ProtectedRoute>
             }
           />
-
-          {/* Admin Protected Routes */}
           <Route
-            path="/admin/dashboard"
+            path="/student/dashboard"
+            element={<Navigate to="/dashboard" replace />}
+          />
+
+          {/* Mentor Force Password Change (No sidebar layout) */}
+          <Route
+            path="/mentor/force-change-password"
             element={
-              <ProtectedRoute allowedRoles={['admin']}>
-                <AdminDashboard />
+              <ProtectedRoute allowedRoles={['mentor']}>
+                <MentorForcePasswordChange />
               </ProtectedRoute>
             }
           />
+
+          {/* Mentor Portal (With DashboardLayout) */}
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={['mentor']}>
+                <DashboardLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/mentor/dashboard" element={<MentorDashboard />} />
+            <Route path="/mentor/profile" element={<MentorProfile />} />
+          </Route>
+
+          {/* Admin Portal (With DashboardLayout) */}
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <DashboardLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/admin/overview" element={<AdminOverview />} />
+            <Route path="/admin/students" element={<AdminStudents />} />
+            <Route path="/admin/mentors" element={<AdminMentors />} />
+            <Route path="/admin/dashboard" element={<Navigate to="/admin/overview" replace />} />
+          </Route>
 
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />

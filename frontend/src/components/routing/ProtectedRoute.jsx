@@ -22,16 +22,25 @@ export default function ProtectedRoute({ children, allowedRoles }) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  // Mentor mandatory first-login password change gate
+  if (user?.role === 'mentor') {
+    const isChangePasswordPage = location.pathname === '/mentor/force-change-password';
+    if (user.mustChangePassword && !isChangePasswordPage) {
+      return <Navigate to="/mentor/force-change-password" replace />;
+    }
+    if (!user.mustChangePassword && isChangePasswordPage) {
+      return <Navigate to="/mentor/dashboard" replace />;
+    }
+  }
+
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    // If student tries to access admin, redirect to student dashboard
-    if (user.role === 'student') {
-      return <Navigate to="/student/dashboard" replace />;
-    }
-    // If admin tries to access student, redirect to admin dashboard
     if (user.role === 'admin') {
-      return <Navigate to="/admin/dashboard" replace />;
+      return <Navigate to="/admin/overview" replace />;
     }
-    return <Navigate to="/" replace />;
+    if (user.role === 'mentor') {
+      return <Navigate to="/mentor/dashboard" replace />;
+    }
+    return <Navigate to="/dashboard" replace />;
   }
 
   return children;

@@ -12,6 +12,7 @@ const {
   verifyOtp,
   resendOtp,
   loginUser,
+  loginMentor,
   forgotPassword,
   resetPassword,
   getMe,
@@ -24,6 +25,7 @@ const {
   verifyOtpValidator,
   resendOtpValidator,
   loginValidator,
+  mentorLoginValidator,
   forgotPasswordValidator,
   resetPasswordValidator,
   updateProfileValidator,
@@ -39,6 +41,7 @@ router.post('/register', authLimiter, registerValidator, validate, registerStude
 router.post('/verify-otp', otpLimiter, verifyOtpValidator, validate, verifyOtp);
 router.post('/resend-otp', otpLimiter, resendOtpValidator, validate, resendOtp);
 router.post('/login', authLimiter, loginValidator, validate, loginUser);
+router.post('/mentor/login', authLimiter, mentorLoginValidator, validate, loginMentor);
 router.post('/forgot-password', otpLimiter, forgotPasswordValidator, validate, forgotPassword);
 router.post('/reset-password', otpLimiter, resetPasswordValidator, validate, resetPassword);
 

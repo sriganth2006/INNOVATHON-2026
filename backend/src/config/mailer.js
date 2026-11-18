@@ -8,6 +8,16 @@
 const nodemailer = require('nodemailer');
 
 let transporter = null;
+let testEmailHook = null;
+
+/**
+ * Register an in-memory email listener for test environments.
+ * Allows tests to capture sent emails without logging credentials to stdout.
+ * @param {Function|null} fn - ({ to, subject, html, text }) => void
+ */
+function setTestEmailHook(fn) {
+  testEmailHook = fn;
+}
 
 function getTransporter() {
   if (!transporter) {
@@ -47,6 +57,9 @@ async function sendMail({ to, subject, html, text }) {
   };
 
   try {
+    if (typeof testEmailHook === 'function') {
+      testEmailHook({ to, subject, html, text });
+    }
     const info = await mailClient.sendMail(mailOptions);
     return { success: true, messageId: info.messageId };
   } catch (error) {
@@ -56,4 +69,4 @@ async function sendMail({ to, subject, html, text }) {
   }
 }
 
-module.exports = { sendMail };
+module.exports = { sendMail, setTestEmailHook };

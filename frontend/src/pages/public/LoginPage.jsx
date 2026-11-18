@@ -7,6 +7,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { authService } from '../../services/authService';
+import mentorService from '../../services/mentorService';
 import { Mail, Lock, UserCheck, ShieldAlert, ArrowRight, KeyRound } from 'lucide-react';
 
 export default function LoginPage() {
@@ -21,48 +22,71 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (isAuthenticated && user) {
-      if (user.role === 'admin') navigate('/admin/dashboard');
-      else if (user.role === 'student') navigate('/student/dashboard');
-      else navigate('/');
-    }
-  }, [isAuthenticated, user, navigate]);
-
-  useEffect(() => {
     const params = new URLSearchParams(location.search);
+    if (params.get('role') === 'mentor') {
+      setActiveTab('mentor');
+    } else if (params.get('role') === 'admin') {
+      setActiveTab('admin');
+    }
+
     if (params.get('expired')) {
       toast.error('Your session has expired. Please log in again.');
     }
   }, [location]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (activeTab === 'mentor') {
-      toast('Mentor accounts are created by Admin. Mentor login activates in Phase 3.', {
-        icon: 'ℹ️',
-      });
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const res = await authService.login({
-        email,
-        password,
-      });
-
-      if (res.success && res.data) {
-        toast.success(res.message || 'Login successful!');
-        login(res.data.token, res.data.user);
-
-        if (res.data.user.role === 'admin') {
-          navigate('/admin/dashboard');
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      if (user.role === 'admin') {
+        navigate('/admin/overview');
+      } else if (user.role === 'mentor') {
+        if (user.mustChangePassword) {
+          navigate('/mentor/force-change-password');
         } else {
-          navigate('/student/dashboard');
+          navigate('/mentor/dashboard');
         }
       } else {
-        toast.error(res.message || 'Invalid credentials');
+        navigate('/dashboard');
+      }
+    }
+  }, [isAuthenticated, user, navigate]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      if (activeTab === 'mentor') {
+        // Mentor login with Mentor ID + password
+        const res = await mentorService.loginMentor(mentorId, password);
+        if (res.success && res.data) {
+          toast.success(res.message || 'Mentor login successful!');
+          login(res.data.token, res.data.user);
+
+          if (res.data.user.mustChangePassword) {
+            navigate('/mentor/force-change-password');
+          } else {
+            navigate('/mentor/dashboard');
+          }
+        }
+      } else {
+        // Student or Admin login with email + password
+        const res = await authService.login({
+          email,
+          password,
+        });
+
+        if (res.success && res.data) {
+          toast.success(res.message || 'Login successful!');
+          login(res.data.token, res.data.user);
+
+          if (res.data.user.role === 'admin') {
+            navigate('/admin/overview');
+          } else {
+            navigate('/dashboard');
+          }
+        } else {
+          toast.error(res.message || 'Invalid credentials');
+        }
       }
     } catch (err) {
       if (err.response?.data?.data?.requiresVerification) {
@@ -135,30 +159,43 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {activeTab === 'mentor' ? (
-              <div className="p-4 bg-indigo-950/40 border border-indigo-500/30 rounded-lg text-xs text-indigo-200 space-y-2">
-                <p className="font-semibold text-indigo-300">Mentor Portal Notice</p>
-                <p>
-                  Mentors cannot self-register. Accounts and Mentor IDs (e.g. MEN-2026-001) are issued by the Admin in Phase 3.
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  Official Mentor ID
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-5 h-5 absolute left-3 top-2.5 text-slate-500" />
+                  <input
+                    type="text"
+                    required
+                    value={mentorId}
+                    onChange={(e) => setMentorId(e.target.value.toUpperCase())}
+                    placeholder="MEN-2026-001"
+                    className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-mono uppercase"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Mentor ID provided in your official invitation email.
                 </p>
               </div>
-            ) : null}
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                {activeTab === 'mentor' ? 'Mentor ID or Email' : 'Email Address'}
-              </label>
-              <div className="relative">
-                <Mail className="w-5 h-5 absolute left-3 top-2.5 text-slate-500" />
-                <input
-                  type={activeTab === 'mentor' ? 'text' : 'email'}
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={activeTab === 'admin' ? 'admin@innovathon2026.com' : 'you@example.com'}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-                />
+            ) : (
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  Email Address
+                </label>
+                <div className="relative">
+                  <Mail className="w-5 h-5 absolute left-3 top-2.5 text-slate-500" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={activeTab === 'admin' ? 'admin@innovathon2026.com' : 'you@example.com'}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             <div>
               <div className="flex items-center justify-between mb-1">

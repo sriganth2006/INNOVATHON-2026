@@ -13,6 +13,8 @@ const cors = require('cors');
 
 const healthRouter = require('./routes/healthRoutes');
 const authRouter = require('./routes/authRoutes');
+const adminRouter = require('./routes/adminRoutes');
+const mentorRouter = require('./routes/mentorRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
 const app = express();
@@ -35,6 +37,8 @@ app.use(express.urlencoded({ extended: true }));
 // ── API Routes ────────────────────────────────────────────────────────────────
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/admin', adminRouter);
+app.use('/api/mentor', mentorRouter);
 
 // ── 404 handler (must come after all routes) ──────────────────────────────────
 app.use(notFoundHandler);

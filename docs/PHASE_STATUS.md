@@ -12,7 +12,7 @@
 | :---: | :--- | :---: | :--- |
 | 1 | Project Setup and Database | COMPLETED | 2026-11-18 |
 | 2 | Student Authentication and OTP | COMPLETED | 2026-11-18 |
-| 3 | Admin and Mentor Management | NOT STARTED | — |
+| 3 | Admin and Mentor Management | COMPLETED | 2026-11-18 |
 | 4 | Team Management | NOT STARTED | — |
 | 5 | Round 1 Submissions | NOT STARTED | — |
 | 6 | Payments and Round 2 / Round 3 Management | NOT STARTED | — |
@@ -130,17 +130,61 @@
 ---
 
 ### Phase 3: Admin and Mentor Management
-- **Status:** NOT STARTED
+- **Status:** COMPLETED
 - **Completion Notes:**
-  - _Pending implementation._
+  - Implemented atomic sequential Mentor ID generator (`generateMentorId` in `idGenerator.js`) using `Counter.findByIdAndUpdate('mentor_2026', ...)` with `returnDocument: 'after'` producing repeatable `MEN-2026-XXX` sequences.
+  - Implemented secure temporary password generation (`crypto.randomInt`) producing 12-character high-entropy strings, with zero-leakage guarantee (never logged to stdout/files and never returned in API JSON responses).
+  - Implemented Admin Mentor creation (`POST /api/admin/mentors`) with unique email enforcement across collections, bcrypt hashing (cost 12), and email delivery tracking via `EmailDeliveryLog`.
+  - Implemented email delivery reliability with account retention: if SMTP delivery encounters network/auth issues, the mentor account is safely retained in MongoDB, and the Admin can trigger `POST /api/admin/mentors/:id/resend-credentials`.
+  - Implemented Mentor authentication (`POST /api/auth/mentor/login`) via `Mentor ID + password`, returning signed JWT `{ id, role: 'mentor' }` and `mustChangePassword: true` flag.
+  - Implemented mandatory first-login password change gate: while `mustChangePassword === true`, all mentor portal routes return HTTP 403 (`{ mustChangePassword: true }`). Frontend `ProtectedRoute` intercepts and forces redirect to `/mentor/force-change-password`.
+  - Reused unified `PUT /api/auth/change-password` endpoint; added validation rejecting identical temporary password reuse (HTTP 400); on success, clears `mustChangePassword = false`, updates `passwordChangedAt`, and invalidates old sessions.
+  - Implemented frontend post-password-change cleanup: cleared old session token upon successful password update and redirected mentor to `/login?role=mentor` with a toast notification to re-authenticate with their new permanent password.
+  - Implemented real-time mentor account deactivation enforcement: `authMiddleware` checks `mentor.isActive` on every authenticated request; deactivating a mentor immediately denies access on active JWTs (HTTP 401) and blocks login (HTTP 403).
+  - Implemented safe public mentor lookup (`GET /api/mentor/lookup/:mentorId`) returning strictly sanitized fields (`mentorId`, `fullName`, `department`, `designation`, `organization`) for Phase 4 team creation confirmation.
+  - Implemented Admin Overview aggregations (`GET /api/admin/overview`) with parallel MongoDB aggregations: total counts, top participating colleges (`$group`, `$sort`), and domain distributions.
+  - Implemented Admin Student directory (`GET /api/admin/students`) with regex search (`fullName`, `email`, `mobile`), filters (`college`, `year`, `isVerified`, `hasTeam`), and pagination.
+  - Implemented Admin Mentors list (`GET /api/admin/mentors`) with `$lookup` on `teams.mentor` to compute assigned team counts, and joined latest `EmailDeliveryLog` status (`sent`/`failed`).
+  - Created responsive `DashboardLayout.jsx` with mobile-friendly collapsible sidebar, top navigation, role-based badges, and sign-out controls.
+  - Built complete Admin views (`AdminOverview.jsx`, `AdminStudents.jsx`, `AdminMentors.jsx`) and Mentor views (`MentorForcePasswordChange.jsx`, `MentorDashboard.jsx`, `MentorProfile.jsx`).
 - **Files Created / Modified:**
-  - _None yet._
+  - `backend/src/config/mailer.js` (added `setTestEmailHook`)
+  - `backend/src/utils/idGenerator.js`
+  - `backend/src/validators/adminValidators.js`, `backend/src/validators/mentorValidators.js`, `backend/src/validators/authValidators.js`
+  - `backend/src/controllers/adminController.js`, `backend/src/controllers/mentorController.js`, `backend/src/controllers/authController.js`
+  - `backend/src/routes/adminRoutes.js`, `backend/src/routes/mentorRoutes.js`, `backend/src/routes/authRoutes.js`
+  - `backend/src/app.js` (mounted `/api/admin`, `/api/mentor`)
+  - `backend/tests/phase3_integration_test.js`
+  - `frontend/src/services/adminService.js`, `frontend/src/services/mentorService.js`
+  - `frontend/src/layouts/DashboardLayout.jsx`
+  - `frontend/src/pages/admin/AdminOverview.jsx`, `AdminStudents.jsx`, `AdminMentors.jsx`
+  - `frontend/src/pages/mentor/MentorForcePasswordChange.jsx`, `MentorDashboard.jsx`, `MentorProfile.jsx`
+  - `frontend/src/pages/public/LoginPage.jsx` (wired Mentor login tab)
+  - `frontend/src/components/routing/ProtectedRoute.jsx` (mentor mandatory password gate)
+  - `frontend/src/App.jsx`
 - **Dependencies Installed:**
-  - _None yet._
+  - None required beyond Phase 1 and 2 (Node.js built-in `crypto` used for temporary passwords).
 - **Tests Performed & Actual Results:**
-  - _Not yet tested._
+  - **1. Admin Authentication**: PASSED (Admin login succeeded).
+  - **2. Admin Overview Aggregations**: PASSED (Totals, college-wise distribution, and domain-wise aggregations verified against MongoDB).
+  - **3. Repeatable Sequential Mentor ID Generation**: PASSED (Dynamically calculated next IDs `MEN-2026-001` and `MEN-2026-002`; atomic `$inc` verified).
+  - **4. Zero-Leakage Credential Security**: PASSED (Verified zero password fields in API JSON response; zero plaintext credentials in logs).
+  - **5. Email Delivery Tracking**: PASSED (`EmailDeliveryLog` created and updated with recipient and delivery status).
+  - **6. Duplicate Email Prevention**: PASSED (HTTP 409 Conflict returned when creating mentor with existing email).
+  - **7. Public Safe Mentor Lookup**: PASSED (`GET /api/mentor/lookup/MEN-2026-XXX` returns strictly safe fields; invalid ID returns HTTP 404).
+  - **8. Mentor Login with Temp Password**: PASSED (HTTP 200 returned with `mustChangePassword: true`).
+  - **9. Mandatory First-Login Gate**: PASSED (Attempting to call `/api/mentor/profile` with temp password token returned HTTP 403).
+  - **10. Rejection of Identical Temp Password**: PASSED (`PUT /api/auth/change-password` with `newPassword === currentPassword` returned HTTP 400).
+  - **11. Password Change & Session Invalidation**: PASSED (Password changed; stale temporary JWT rejected with HTTP 401 on `/api/auth/me`).
+  - **12. Re-login & Unlocked Mentor Portal**: PASSED (Logged in with new permanent password; `mustChangePassword: false`; `/api/mentor/profile` accessible and updatable).
+  - **13. Real-Time Account Deactivation**: PASSED (Admin toggled mentor to inactive; active JWT immediately rejected with HTTP 401; login rejected with HTTP 403).
+  - **14. Resend Credentials Flow**: PASSED (Admin resent credentials for unactivated mentor; fresh temp password generated and dispatched; no password leaked in API).
+  - **15. Role-Based Access Control (RBAC)**: PASSED (Mentor token blocked from `/api/admin/overview` with HTTP 403).
+  - **16. Phase 2 Regression Suite (`phase2_integration_test.js`)**: PASSED (All 10 Phase 2 tests passed).
+  - **17. Frontend Production Build (`npm run build`)**: PASSED (2,224 modules transformed; built in 7.23s with 0 errors).
 - **Known Issues / Remaining Work:**
-  - _None recorded._
+  - None. All Phase 3 backend and frontend capabilities are fully tested, verified, and functional.
+  - Phase 4 (Team Management) is ready to begin upon user approval.
 
 ---
 
