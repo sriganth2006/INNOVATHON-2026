@@ -58,7 +58,11 @@ async function sendMail({ to, subject, html, text }) {
 
   try {
     if (typeof testEmailHook === 'function') {
-      testEmailHook({ to, subject, html, text });
+      const hookRes = testEmailHook({ to, subject, html, text });
+      if (hookRes && hookRes.success === false) {
+        return { success: false, error: hookRes.error || 'Simulated SMTP delivery failure' };
+      }
+      return { success: true, messageId: `<mock-${Date.now()}@innovathon2026.test>` };
     }
     const info = await mailClient.sendMail(mailOptions);
     return { success: true, messageId: info.messageId };

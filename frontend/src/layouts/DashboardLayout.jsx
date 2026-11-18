@@ -40,6 +40,7 @@ export default function DashboardLayout() {
       { name: 'Teams', path: '/admin/teams', icon: Shield },
       { name: 'Round 1 Submissions', path: '/admin/round1', icon: FileText },
       { name: 'Rounds & Payments', path: '/admin/rounds', icon: Layers },
+      { name: 'Results & Emails', path: '/admin/results', icon: Award },
     ],
     mentor: [
       { name: 'Dashboard', path: '/mentor/dashboard', icon: LayoutDashboard },
@@ -49,6 +50,7 @@ export default function DashboardLayout() {
     ],
     student: [
       { name: 'My Dashboard', path: '/dashboard', icon: LayoutDashboard },
+      { name: 'Public Results', path: '/results', icon: Award },
     ],
   };
 

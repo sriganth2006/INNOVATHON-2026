@@ -9,6 +9,7 @@ import ApplyPage from './pages/public/ApplyPage';
 import LoginPage from './pages/public/LoginPage';
 import ForgotPasswordPage from './pages/public/ForgotPasswordPage';
 import JoinByLinkPage from './pages/public/JoinByLinkPage';
+import ResultsPage from './pages/public/ResultsPage';
 import StudentDashboard from './pages/student/StudentDashboard';
 import PaymentPage from './pages/student/PaymentPage';
 import Round2Submission from './pages/student/Round2Submission';
@@ -21,6 +22,7 @@ import AdminMentors from './pages/admin/AdminMentors';
 import AdminTeams from './pages/admin/AdminTeams';
 import AdminRound1 from './pages/admin/AdminRound1';
 import AdminRoundManagement from './pages/admin/AdminRoundManagement';
+import AdminEmailCenter from './pages/admin/AdminEmailCenter';
 
 import MentorForcePasswordChange from './pages/mentor/MentorForcePasswordChange';
 import MentorDashboard from './pages/mentor/MentorDashboard';
@@ -45,6 +47,7 @@ function App() {
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<HealthCheckPage />} />
+          <Route path="/results" element={<ResultsPage />} />
           <Route path="/apply" element={<ApplyPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -126,6 +129,7 @@ function App() {
             <Route path="/admin/teams" element={<AdminTeams />} />
             <Route path="/admin/round1" element={<AdminRound1 />} />
             <Route path="/admin/rounds" element={<AdminRoundManagement />} />
+            <Route path="/admin/results" element={<AdminEmailCenter />} />
             <Route path="/admin/dashboard" element={<Navigate to="/admin/overview" replace />} />
           </Route>
 

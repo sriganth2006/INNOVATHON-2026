@@ -26,6 +26,12 @@ const emailDeliveryLogSchema = new mongoose.Schema(
       trim: true,
     },
 
+    /** Associated Round (e.g. 'Round 1', 'Round 2', 'Round 3') */
+    round: {
+      type: String,
+      trim: true,
+    },
+
     /** Associated RoundResult document (if applicable) */
     roundResult: {
       type: mongoose.Schema.Types.ObjectId,
@@ -80,8 +86,30 @@ const emailDeliveryLogSchema = new mongoose.Schema(
     /** Delivery status */
     status: {
       type: String,
-      enum: ['pending', 'sent', 'failed'],
+      enum: ['pending', 'sending', 'sent', 'failed'],
       default: 'pending',
+    },
+
+    /** Unique token assigned to the worker holding the active delivery lease */
+    leaseToken: {
+      type: String,
+      trim: true,
+    },
+
+    /** Timestamp when the current delivery lease was acquired */
+    lockedAt: {
+      type: Date,
+    },
+
+    /** Timestamp when the current delivery lease expires */
+    leaseExpiresAt: {
+      type: Date,
+    },
+
+    /** Admin user who authorized/triggered this delivery (if explicitly dispatched) */
+    authorizedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
     },
 
     /** Number of send attempts made */

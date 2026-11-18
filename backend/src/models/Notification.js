@@ -96,4 +96,17 @@ notificationSchema.index({ recipientUser: 1, createdAt: -1 });
 // Efficient fetch of notifications for a specific team, newest first
 notificationSchema.index({ recipientTeam: 1, createdAt: -1 });
 
+// Partial unique index: guarantees exactly one notification per team per round result
+notificationSchema.index(
+  { recipientTeam: 1, category: 1, 'metadata.round': 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      scope: 'team',
+      category: 'round_result',
+      'metadata.round': { $exists: true },
+    },
+  }
+);
+
 module.exports = mongoose.model('Notification', notificationSchema);

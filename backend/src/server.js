@@ -16,6 +16,7 @@ validateEnv();
 
 const app = require('./app');
 const db = require('./config/db');
+const emailService = require('./services/emailService');
 
 const PORT = process.env.PORT || 5000;
 
@@ -28,10 +29,25 @@ async function start() {
   // Step 2: Connect to MongoDB (exits on failure)
   await db.connect(dbTarget, uri);
 
-  // Step 3: Start HTTP server only after DB is ready
+  // Step 3: Start email background recovery sweeper
+  emailService.start();
+
+  // Step 4: Start HTTP server only after DB is ready
   const server = app.listen(PORT, () => {
     console.log(`[SERVER] INNOVATHON 2026 API running on port ${PORT} (${process.env.NODE_ENV})`);
   });
+
+  const shutdown = async () => {
+    console.log('[SERVER] Shutting down gracefully...');
+    emailService.stop();
+    server.close(async () => {
+      await db.disconnect();
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 
   return server;
 }

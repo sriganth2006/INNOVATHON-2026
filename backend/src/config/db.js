@@ -233,4 +233,8 @@ async function connect(dbTarget, uri, maxRetries = 3) {
   }
 }
 
-module.exports = { connect, isTransientError, sanitizeErrorMessage };
+async function disconnect() {
+  await mongoose.disconnect().catch(() => {});
+}
+
+module.exports = { connect, disconnect, isTransientError, sanitizeErrorMessage };

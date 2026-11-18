@@ -25,6 +25,15 @@ const {
 } = require('../controllers/adminController');
 
 const {
+  getAdminResultsPreview,
+  publishRoundResults,
+  unpublishRoundResults,
+  getRoundEmailLogs,
+  retryRoundFailedEmails,
+  dispatchRoundEmailsExplicit,
+} = require('../controllers/resultController');
+
+const {
   createMentorValidator,
   toggleMentorStatusValidator,
   mentorIdParamValidator,
@@ -61,5 +70,13 @@ router.get('/submissions/:submissionId', getAdminSubmissionDetails);
 router.post('/rounds/round1/shortlist', batchShortlistValidator, validate, shortlistRound1Teams);
 router.post('/rounds/round2/evaluate', evaluateRound2Validator, validate, evaluateRound2Teams);
 router.post('/rounds/round3/evaluate', manageRound3Finalists);
+
+// Results Publication & Email Operations
+router.get('/rounds/:round/results-preview', getAdminResultsPreview);
+router.post('/rounds/:round/publish', publishRoundResults);
+router.post('/rounds/:round/unpublish', unpublishRoundResults);
+router.get('/rounds/:round/email-logs', getRoundEmailLogs);
+router.post('/rounds/:round/retry-failed-emails', retryRoundFailedEmails);
+router.post('/rounds/:round/dispatch-emails', dispatchRoundEmailsExplicit);
 
 module.exports = router;

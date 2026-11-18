@@ -16,7 +16,7 @@
 | 4 | Team Management | COMPLETED | 2026-11-18 |
 | 5 | Round 1 Submissions | COMPLETED | 2026-11-18 |
 | 6 | Payments and Round 2 / Round 3 Management | COMPLETED | 2026-11-18 |
-| 7 | Results and Email Notifications | NOT STARTED | — |
+| 7 | Results and Email Notifications | COMPLETED | 2026-11-18 |
 | 8 | CSV/PDF Exports and Guidelines | NOT STARTED | — |
 | 9 | Public Pages and Responsive UI | NOT STARTED | — |
 | 10 | Security, Testing and Final Verification | NOT STARTED | — |
@@ -455,17 +455,57 @@
 ---
 
 ### Phase 7: Results and Email Notifications
-- **Status:** NOT STARTED
+- **Status:** COMPLETED
 - **Completion Notes:**
-  - _Pending implementation._
+  - Implemented the complete Results Publication and Email Notification subsystem adhering strictly to the approved plan and user instructions.
+  - **Fenced Worker Lease Architecture:** `EmailDeliveryLog` incorporates `leaseToken`, `lockedAt`, `leaseExpiresAt`, `round`, and `authorizedBy`. Email jobs are leased atomically using `workerLeaseToken = crypto.randomUUID()` with a 5-minute lease and in-flight 30-second heartbeat renewal. Terminal updates verify `leaseToken` fencing; stale workers match 0 documents and cannot overwrite newer state.
+  - **Zero SMTP inside Transactions:** Two-phase publish flow: MongoDB multi-document transaction updates `RoundResult.published`, `HackathonSettings.publishedRounds`, and team-scoped in-app notifications. Email dispatch occurs strictly post-commit.
+  - **`sendEmails: false` Decision Invariant:** Publishing with `sendEmails: false` strictly creates zero `EmailDeliveryLog` jobs and records summary status as `'not_sent'`. Neither boot recovery nor background sweeper ever dispatches emails for this round.
+  - **Explicit Email Dispatch:** `POST /api/admin/rounds/:round/dispatch-emails` enables admins to send result announcement emails later for rounds published with `sendEmails: false`. Uses idempotent job creation with unique `{ deliveryKey, recipientEmail }`, sets `authorizedBy: adminId`, and dispatches post-commit without duplicate sends.
+  - **Notification Idempotency & $setOnInsert:** Compound partial unique index `{ recipientTeam: 1, category: 1, 'metadata.round': 1 }` on `Notification`. Re-publishing uses `$setOnInsert` to safely preserve existing `readBy` user history.
+  - **Standalone Deduplication Migration:** Created `backend/src/migrations/deduplicateTeamNotifications.js` supporting `--dry-run` and `--apply` with full backup checkpoints into `notifications_backup_<timestamp>`.
+  - **Admin Email Center & Public Results Page:** Implemented `frontend/src/pages/admin/AdminEmailCenter.jsx` (pre-flight preview, confirmation modal, unpublish, explicit dispatch, delivery summary, retry, paginated audit logs) and `frontend/src/pages/public/ResultsPage.jsx` (multi-round tabs, search, verified badges, unpublished empty states).
+  - **Student & Mentor Views:** Enhanced `StudentDashboard.jsx` with official results banner and dynamic next steps links (Round 2 payment fee, Round 3 fee, and Grand Finale venue details).
 - **Files Created / Modified:**
-  - _None yet._
+  - `backend/src/models/EmailDeliveryLog.js` (extended with lease fields and round index)
+  - `backend/src/models/Notification.js` (added partial unique index)
+  - `backend/src/utils/emailTemplates.js` (branded responsive HTML and plain-text templates with dynamic fees and venue)
+  - `backend/src/services/emailService.js` (fenced lease dispatch, heartbeat renewal, sweeper, and retry logic)
+  - `backend/src/controllers/resultController.js` (public results, student/mentor results, notifications, admin preview, publish, unpublish, retry, and dispatch)
+  - `backend/src/routes/resultRoutes.js` (public and student/mentor/notification endpoints)
+  - `backend/src/routes/adminRoutes.js` (mounted results preview, publish, unpublish, email logs, retry, and dispatch)
+  - `backend/src/app.js` (mounted `/api/results`)
+  - `backend/src/server.js` (initialized `emailService.start()` and graceful shutdown `emailService.stop()`)
+  - `backend/src/config/db.js` (exported `disconnect`)
+  - `backend/src/migrations/deduplicateTeamNotifications.js` (standalone migration with dry-run, backup, and apply)
+  - `backend/tests/phase7_unit_test.js` (12-scenario unit test suite)
+  - `backend/tests/phase7_integration_test.js` (36-scenario automated integration test suite)
+  - `frontend/src/services/resultService.js` (Axios API client)
+  - `frontend/src/pages/public/ResultsPage.jsx` (public results viewer)
+  - `frontend/src/pages/admin/AdminEmailCenter.jsx` (admin results publication and email delivery console)
+  - `frontend/src/pages/student/StudentDashboard.jsx` (official results banner and next step actions)
+  - `frontend/src/layouts/DashboardLayout.jsx` (navigation links for Admin Results & Emails and Student Public Results)
+  - `frontend/src/App.jsx` (routes for `/results` and `/admin/results`)
+  - `docs/PHASE_STATUS.md`
 - **Dependencies Installed:**
-  - _None yet._
+  - None (utilized existing `nodemailer`, `mongoose`, `express`, and Vite frontend packages).
 - **Tests Performed & Actual Results:**
-  - _Not yet tested._
+  - **Live Atlas Execution of Phase 7 Integration Test Suite (`backend/tests/phase7_integration_test.js`):**
+    - `node tests/phase7_integration_test.js`: ALL 80 ASSERTIONS ACROSS 36 SCENARIOS PASSED (100% pass rate).
+    - Verified: Unpublished rounds hidden from public and participant endpoints; round normalization; admin pre-flight preview counts; admin publish with `sendEmails: false` (zero email logs, `status: 'not_sent'`); sweeper safety; unpublish and republish; explicit email dispatch with `authorizedBy`; dispatch idempotency; worker lease acquisition and 5-min timeout; heartbeat lease renewal; fencing token mismatch rejection; stale job recovery; active job protection; sent jobs exclusion invariant; simulated delivery failure; retry failed emails; `$setOnInsert` preservation of notification `readBy` history; student next-step dynamic fee and venue links; selection/rejection email templates; paginated email logs; deduplication migration dry-run and apply; and end-to-end database consistency.
+  - **Phase 7 Unit Test Suite (`backend/tests/phase7_unit_test.js`):**
+    - `node tests/phase7_unit_test.js`: ALL 12 TESTS PASSED (100% pass rate).
+  - **Regression Test Suites Executed Against Atlas Replica Set:**
+    - **Phase 2 (`phase2_integration_test.js`):** ALL 10 TESTS PASSED (Registration, unverified blocking, OTP attempt counter, lockout, resend cooldown, verification, login, profile, password reset, RBAC).
+    - **Phase 3 (`phase3_integration_test.js`):** ALL 13 TESTS PASSED (Admin overview, sequential mentor IDs, duplicate prevention, public lookup, temp password login, first-login gate, password update, real-time deactivation, credential resend, RBAC).
+    - **Phase 4 (`phase4_integration_test.js`):** ALL 61 TESTS PASSED (Public settings, mentor lookup, team creation, duplicate name collision, single-team rule, join requests, cancellation, concurrency race conditions, max team size enforcement, DB consistency assertions, rival team auto-cancellation, roster removal, admin/mentor views).
+    - **Phase 5 (`phase5_integration_test.js`):** ALL 26 TESTS PASSED (Team size validation, mentor checks, deactivation write-intent lock, non-leader rejection, MIME and magic bytes checks, size limits, deadline enforcement, initial PDF submission, team lock, roster lock, edit rollback, secure streaming, mentor feedback).
+    - **Phase 6 (`phase6_integration_test.js`):** ALL 32 TESTS PASSED (Admin QR upload, magic bytes, common fee configuration, fee lock, team payment proof, duplicate transaction ID race condition, payment verification transaction atomicity, rejection audit flow, Round 2 submission, mentor review, Round 3 fee lock, Round 3 payment, finalist designation, winner award).
+  - **Frontend Production Build (`npm run build` in `frontend/`):**
+    - `vite build`: PASSED in 10.37s (2,242 modules transformed, zero syntax or build errors).
 - **Known Issues / Remaining Work:**
-  - _None recorded._
+  - None. All Phase 7 components and Phases 2–6 regression suites are 100% passed and verified on MongoDB Atlas.
+  - Phase 8 (CSV/PDF Exports and Guidelines) strictly awaits explicit user approval.
 
 ---
 
