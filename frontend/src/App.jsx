@@ -8,16 +8,19 @@ import HealthCheckPage from './pages/HealthCheckPage';
 import ApplyPage from './pages/public/ApplyPage';
 import LoginPage from './pages/public/LoginPage';
 import ForgotPasswordPage from './pages/public/ForgotPasswordPage';
+import JoinByLinkPage from './pages/public/JoinByLinkPage';
 import StudentDashboard from './pages/student/StudentDashboard';
 
 import DashboardLayout from './layouts/DashboardLayout';
 import AdminOverview from './pages/admin/AdminOverview';
 import AdminStudents from './pages/admin/AdminStudents';
 import AdminMentors from './pages/admin/AdminMentors';
+import AdminTeams from './pages/admin/AdminTeams';
 
 import MentorForcePasswordChange from './pages/mentor/MentorForcePasswordChange';
 import MentorDashboard from './pages/mentor/MentorDashboard';
 import MentorProfile from './pages/mentor/MentorProfile';
+import MentorTeams from './pages/mentor/MentorTeams';
 
 function App() {
   return (
@@ -39,6 +42,7 @@ function App() {
           <Route path="/apply" element={<ApplyPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/join/:inviteCode" element={<JoinByLinkPage />} />
 
           {/* Student Protected Routes */}
           <Route
@@ -73,6 +77,7 @@ function App() {
             }
           >
             <Route path="/mentor/dashboard" element={<MentorDashboard />} />
+            <Route path="/mentor/teams" element={<MentorTeams />} />
             <Route path="/mentor/profile" element={<MentorProfile />} />
           </Route>
 
@@ -87,6 +92,7 @@ function App() {
             <Route path="/admin/overview" element={<AdminOverview />} />
             <Route path="/admin/students" element={<AdminStudents />} />
             <Route path="/admin/mentors" element={<AdminMentors />} />
+            <Route path="/admin/teams" element={<AdminTeams />} />
             <Route path="/admin/dashboard" element={<Navigate to="/admin/overview" replace />} />
           </Route>
 

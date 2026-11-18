@@ -15,6 +15,8 @@ const {
   toggleMentorStatus,
   resendMentorCredentials,
   getMentorActivity,
+  listTeams,
+  reassignTeamMentor,
 } = require('../controllers/adminController');
 
 const {
@@ -37,5 +39,9 @@ router.get('/mentors', listMentors);
 router.patch('/mentors/:id/status', toggleMentorStatusValidator, validate, toggleMentorStatus);
 router.post('/mentors/:id/resend-credentials', mentorIdParamValidator, validate, resendMentorCredentials);
 router.get('/mentors/:id/activity', mentorIdParamValidator, validate, getMentorActivity);
+
+// Team management
+router.get('/teams', listTeams);
+router.patch('/teams/:id/mentor', reassignTeamMentor);
 
 module.exports = router;

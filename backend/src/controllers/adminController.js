@@ -5,6 +5,7 @@
 
 'use strict';
 
+const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Mentor = require('../models/Mentor');
@@ -447,6 +448,92 @@ const getMentorActivity = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * @desc    List and search all teams with filters and pagination
+ * @route   GET /api/admin/teams
+ * @access  Auth (Admin)
+ */
+const listTeams = asyncHandler(async (req, res) => {
+  const page = parseInt(req.query.page, 10) || 1;
+  const limit = parseInt(req.query.limit, 10) || 10;
+  const skip = (page - 1) * limit;
+
+  const query = {};
+
+  if (req.query.search) {
+    const s = req.query.search.trim();
+    query.$or = [
+      { teamName: { $regex: s, $options: 'i' } },
+      { teamId: { $regex: s, $options: 'i' } },
+    ];
+  }
+
+  if (req.query.domain) {
+    query.domain = { $regex: req.query.domain.trim(), $options: 'i' };
+  }
+
+  if (req.query.college) {
+    query.college = { $regex: req.query.college.trim(), $options: 'i' };
+  }
+
+  if (req.query.status) {
+    query.status = req.query.status.trim();
+  }
+
+  const [teams, total] = await Promise.all([
+    Team.find(query)
+      .populate('leader', 'fullName email mobile college')
+      .populate('members', 'fullName email college')
+      .populate('mentor', 'mentorId fullName department')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    Team.countDocuments(query),
+  ]);
+
+  return sendSuccess(res, 'Teams retrieved successfully.', {
+    teams,
+    total,
+    page,
+    totalPages: Math.ceil(total / limit) || 1,
+  });
+});
+
+/**
+ * @desc    Admin reassigns mentor to a team
+ * @route   PATCH /api/admin/teams/:id/mentor
+ * @access  Auth (Admin)
+ */
+const reassignTeamMentor = asyncHandler(async (req, res) => {
+  const { mentorId } = req.body;
+  const team = await Team.findById(req.params.id);
+
+  if (!team) {
+    return sendError(res, 'Team not found.', null, 404);
+  }
+
+  // Find active mentor by mentorId or ObjectId
+  const query = { isActive: true };
+  if (mongoose.Types.ObjectId.isValid(mentorId)) {
+    query.$or = [{ mentorId: (mentorId || '').trim().toUpperCase() }, { _id: mentorId }];
+  } else {
+    query.mentorId = (mentorId || '').trim().toUpperCase();
+  }
+
+  const mentor = await Mentor.findOne(query);
+  if (!mentor) {
+    return sendError(res, 'Active mentor not found with the provided Mentor ID.', null, 404);
+  }
+
+  team.mentor = mentor._id;
+  await team.save();
+
+  const populated = await Team.findById(team._id)
+    .populate('mentor', 'mentorId fullName email department');
+
+  return sendSuccess(res, 'Team mentor reassigned successfully.', { team: populated });
+});
+
 module.exports = {
   getOverviewStats,
   listStudents,
@@ -455,4 +542,6 @@ module.exports = {
   toggleMentorStatus,
   resendMentorCredentials,
   getMentorActivity,
+  listTeams,
+  reassignTeamMentor,
 };

@@ -11,6 +11,7 @@ const {
   lookupMentorById,
   getMentorProfile,
   updateMentorProfile,
+  getAssignedTeams,
 } = require('../controllers/mentorController');
 
 const {
@@ -29,5 +30,6 @@ router.use(protect, authorizeRoles('mentor'), requirePasswordChanged);
 
 router.get('/profile', getMentorProfile);
 router.put('/profile', updateMentorProfileValidator, validate, updateMentorProfile);
+router.get('/teams', getAssignedTeams);
 
 module.exports = router;

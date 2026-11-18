@@ -13,7 +13,7 @@
 | 1 | Project Setup and Database | COMPLETED | 2026-11-18 |
 | 2 | Student Authentication and OTP | COMPLETED | 2026-11-18 |
 | 3 | Admin and Mentor Management | COMPLETED | 2026-11-18 |
-| 4 | Team Management | NOT STARTED | — |
+| 4 | Team Management | COMPLETED | 2026-11-18 |
 | 5 | Round 1 Submissions | NOT STARTED | — |
 | 6 | Payments and Round 2 / Round 3 Management | NOT STARTED | — |
 | 7 | Results and Email Notifications | NOT STARTED | — |
@@ -189,17 +189,72 @@
 ---
 
 ### Phase 4: Team Management
-- **Status:** NOT STARTED
+- **Status:** COMPLETED
 - **Completion Notes:**
-  - _Pending implementation._
+  - Implemented dynamic team size limits read from `HackathonSettings` (`min: 4`, `max: 5`) with transactional checks rather than hardcoded array index limits.
+  - Implemented multi-document MongoDB transactions (`session.withTransaction`) in `runInTransaction` for all team membership mutations: team creation, join-request acceptance, member removal, and competing join-request cancellation.
+  - Implemented authoritative single-team membership invariant: `User.team` and `Team.members` remain 100% synchronized across all operations.
+  - Implemented automatic sequential Team ID generation (`INN-2026-XXX`) and unique 8-character cryptographic invite codes (`crypto.randomBytes(4).toString('hex').toUpperCase()`).
+  - Implemented public safe mentor lookup verification before team creation (`GET /api/mentor/lookup/:mentorId`) and official domain validation against `HackathonSettings`.
+  - Implemented team join requests by either Team ID or Invite Code (`POST /api/teams/join`) with duplicate pending request prevention.
+  - Implemented student join request cancellation (`DELETE /api/teams/requests/:requestId`) restricted strictly to the requesting student.
+  - Implemented concurrency-safe join-request acceptance with dynamic capacity check inside the transaction. If two concurrent join-request acceptances occur at capacity, strictly one succeeds and the other fails cleanly with HTTP 409 / 400.
+  - Implemented automatic cancellation of competing pending requests across all other teams when a student is accepted into a team.
+  - Implemented team leader member removal (`DELETE /api/teams/:teamId/members/:memberId` and `DELETE /api/teams/members/:memberId`) before submission lock (`isLocked === false`), safely clearing `User.team` to `null` and preventing leader self-removal.
+  - Implemented public sanitized team preview (`GET /api/teams/lookup/:code`) for shareable links (`/join/:inviteCode`).
+  - Implemented Admin Team Directory (`GET /api/admin/teams`) with domain/search filtering, pagination, and faculty mentor reassignment (`PATCH /api/admin/teams/:id/mentor`).
+  - Implemented Mentor Assigned Teams directory (`GET /api/mentor/teams`).
+  - Built comprehensive frontend components and pages:
+    - `TeamManagement.jsx`: Complete student team lifecycle view (Teamless creation with live mentor lookup, join by code/link, outgoing pending requests with cancel button; Teamed summary banner, shareable link with copy feedback, dynamic readiness progress bar, member roster with remove action, leader join requests review table).
+    - `JoinByLinkPage.jsx`: Public shareable invite link landing page (`/join/:inviteCode`) with team details preview and one-click join request.
+    - `AdminTeams.jsx`: Admin teams directory with search/filters, member roster modal, and faculty mentor reassignment modal.
+    - `MentorTeams.jsx`: Mentor portal page displaying assigned teams with student member rosters.
+    - Updated `StudentDashboard.jsx`, `DashboardLayout.jsx`, and `App.jsx` with routes and navigation.
 - **Files Created / Modified:**
-  - _None yet._
+  - `backend/src/utils/transactionHelper.js`
+  - `backend/src/validators/teamValidators.js`
+  - `backend/src/controllers/settingsController.js`, `backend/src/routes/settingsRoutes.js`
+  - `backend/src/controllers/teamController.js`, `backend/src/routes/teamRoutes.js`
+  - `backend/src/controllers/adminController.js`, `backend/src/routes/adminRoutes.js`
+  - `backend/src/controllers/mentorController.js`, `backend/src/routes/mentorRoutes.js`
+  - `backend/src/models/Team.js`
+  - `backend/src/app.js`
+  - `backend/tests/phase4_integration_test.js`
+  - `frontend/src/services/settingsService.js`
+  - `frontend/src/services/teamService.js`
+  - `frontend/src/pages/student/TeamManagement.jsx`
+  - `frontend/src/pages/student/StudentDashboard.jsx`
+  - `frontend/src/pages/public/JoinByLinkPage.jsx`
+  - `frontend/src/pages/admin/AdminTeams.jsx`
+  - `frontend/src/pages/mentor/MentorTeams.jsx`
+  - `frontend/src/layouts/DashboardLayout.jsx`
+  - `frontend/src/App.jsx`
 - **Dependencies Installed:**
-  - _None yet._
+  - None. Reused existing backend and frontend dependencies.
 - **Tests Performed & Actual Results:**
-  - _Not yet tested._
+  - **1. Public Settings Endpoint**: PASSED (`GET /api/settings/public` returned 200, official domains, and dynamic teamSize min: 4, max: 5).
+  - **2. Mentor Lookup Validation**: PASSED (Non-existent mentor returned 404; inactive mentor returned 404; valid active mentor returned 200 with verified ID and name).
+  - **3. Team Creation**: PASSED (Leader created team; sequential ID `INN-2026-XXX` assigned; 8-char invite code generated; leader auto-added; `User.team` set).
+  - **4. Case-Insensitive Duplicate Team Name**: PASSED (Duplicate team name in lowercase rejected with HTTP 409 Conflict).
+  - **5. Single-Team Rule for Creation**: PASSED (Student already registered with a team rejected from creating another with HTTP 400).
+  - **6. Student Join Request by Team ID**: PASSED (Teamless student submitted request via Team ID; request created in `Pending` status).
+  - **7. Student Join Request by Invite Code**: PASSED (Teamless student submitted request via Invite Code; request created in `Pending` status).
+  - **8. Duplicate Join Request Prevention**: PASSED (Second join request while pending rejected with HTTP 400/409).
+  - **9. Cancel Outgoing Join Request Flow**: PASSED (Unauthorized non-requester blocked; requester cancelled own request; re-submitting request succeeded).
+  - **10. Authorization Guards for Leader Actions**: PASSED (Non-leader student blocked from accepting requests with HTTP 403).
+  - **11. Leader Accepts Requests up to Min Size**: PASSED (Leader accepted members up to size 4; team status transitioned to ready).
+  - **12. Concurrency Race & Dynamic Max Size**: PASSED (Two concurrent requests fired via `Promise.all`: strictly one succeeded with HTTP 200, one rejected with HTTP 409/400; team size strictly capped at configured max 5).
+  - **13. Database Consistency Assertion**: PASSED (Every member in `Team.members` verified in MongoDB to have `User.team === team._id`; rejected student's `User.team` verified strictly null).
+  - **14. Competing Requests Automatic Cancellation**: PASSED (When student was accepted into Team A, pending request to Team B was automatically marked `Cancelled`).
+  - **15. Leader Member Removal & Leader Protection**: PASSED (Leader self-removal blocked with HTTP 400; member removal succeeded with HTTP 200; student's `User.team` cleared to null; team size decremented).
+  - **16. Public Preview, Admin & Mentor Team Views**: PASSED (Public preview returned sanitized team info; Admin listed teams and reassigned mentor; Mentor listed assigned teams).
+  - **17. Phase 4 Test Suite Summary**: PASSED (All 61 assertions passed, 0 failed).
+  - **18. Phase 2 Regression Suite**: PASSED (All 10 Phase 2 tests passed).
+  - **19. Phase 3 Regression Suite**: PASSED (All 13 Phase 3 tests passed).
+  - **20. Frontend Production Build**: PASSED (Vite 6.2.1 compiled 2,230 modules in 8.13s with 0 errors).
 - **Known Issues / Remaining Work:**
-  - _None recorded._
+  - None. Phase 4 is fully implemented, verified, and complete.
+  - Phase 5 (Round 1 Submissions) requires explicit user approval before starting.
 
 ---
 

@@ -6,6 +6,7 @@
 'use strict';
 
 const Mentor = require('../models/Mentor');
+const Team = require('../models/Team');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 
@@ -27,12 +28,17 @@ const lookupMentorById = asyncHandler(async (req, res) => {
     return sendError(res, 'No active mentor found with this Mentor ID.', null, 404);
   }
 
-  return sendSuccess(res, 'Mentor verified successfully.', {
+  const mentorData = {
     mentorId: mentor.mentorId,
     fullName: mentor.fullName,
     department: mentor.department,
     designation: mentor.designation,
     organization: mentor.organization,
+  };
+
+  return sendSuccess(res, 'Mentor verified successfully.', {
+    mentor: mentorData,
+    ...mentorData,
   });
 });
 
@@ -86,8 +92,23 @@ const updateMentorProfile = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * @desc    Get all teams assigned to the logged-in mentor
+ * @route   GET /api/mentor/teams
+ * @access  Auth (Mentor, password changed)
+ */
+const getAssignedTeams = asyncHandler(async (req, res) => {
+  const teams = await Team.find({ mentor: req.user._id })
+    .populate('leader', 'fullName email mobile college department year')
+    .populate('members', 'fullName email mobile college department year')
+    .sort({ createdAt: -1 });
+
+  return sendSuccess(res, 'Assigned teams retrieved successfully.', { teams });
+});
+
 module.exports = {
   lookupMentorById,
   getMentorProfile,
   updateMentorProfile,
+  getAssignedTeams,
 };

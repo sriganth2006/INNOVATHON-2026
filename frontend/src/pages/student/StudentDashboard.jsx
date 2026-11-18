@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { authService } from '../../services/authService';
+import TeamManagement from './TeamManagement';
 import toast from 'react-hot-toast';
 import { User, LogOut, Edit2, Lock, ShieldCheck, Users, Award, BookOpen, School, Phone, Calendar } from 'lucide-react';
 
@@ -192,21 +193,25 @@ export default function StudentDashboard() {
             </div>
           </div>
 
-          {/* Team Status Card (Phase 4 Hook) */}
+          {/* Team Status Card */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg">
             <h3 className="text-sm font-semibold text-slate-200 uppercase tracking-wider mb-4 flex items-center">
               <Users className="w-4 h-4 mr-2 text-indigo-400" />
               Team Status
             </h3>
-            <div className="flex flex-col items-center justify-center py-6 text-center">
-              <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center mb-3 text-slate-500">
+            <div className="flex flex-col items-center justify-center py-4 text-center">
+              <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-3 ${
+                user?.team ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'
+              }`}>
                 <Users className="w-6 h-6" />
               </div>
-              <p className="text-sm font-semibold text-slate-300">
-                {user?.team ? 'Team Assigned' : 'No Team Joined Yet'}
+              <p className="text-sm font-bold text-slate-200">
+                {user?.team ? 'Team Assigned' : 'Teamless'}
               </p>
               <p className="text-xs text-slate-400 mt-1 max-w-xs">
-                Team creation, domain selection, and member invites will be activated in Phase 4.
+                {user?.team
+                  ? 'Your team is registered. Manage your roster and invitations below.'
+                  : 'You have not joined a team yet. Form a team or accept an invite below.'}
               </p>
             </div>
           </div>
@@ -241,6 +246,11 @@ export default function StudentDashboard() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Phase 4: Team Management Section */}
+        <div className="mt-8">
+          <TeamManagement onTeamStateChange={refreshUser} />
         </div>
       </main>
 

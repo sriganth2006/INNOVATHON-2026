@@ -116,11 +116,10 @@ const teamSchema = new mongoose.Schema(
 );
 
 // ── Pre-validate hook: normalize team name ────────────────────────────────────
-teamSchema.pre('validate', function (next) {
+teamSchema.pre('validate', function () {
   if (this.teamName) {
     this.teamNameNormalized = this.teamName.trim().toLowerCase();
   }
-  next();
 });
 
 // ── Indexes ───────────────────────────────────────────────────────────────────

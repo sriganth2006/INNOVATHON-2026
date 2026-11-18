@@ -15,6 +15,8 @@ const healthRouter = require('./routes/healthRoutes');
 const authRouter = require('./routes/authRoutes');
 const adminRouter = require('./routes/adminRoutes');
 const mentorRouter = require('./routes/mentorRoutes');
+const teamRouter = require('./routes/teamRoutes');
+const settingsRouter = require('./routes/settingsRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
 const app = express();
@@ -39,6 +41,8 @@ app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/mentor', mentorRouter);
+app.use('/api/teams', teamRouter);
+app.use('/api/settings', settingsRouter);
 
 // ── 404 handler (must come after all routes) ──────────────────────────────────
 app.use(notFoundHandler);
