@@ -17,6 +17,8 @@ const {
   getMentorActivity,
   listTeams,
   reassignTeamMentor,
+  listSubmissions,
+  getAdminSubmissionDetails,
 } = require('../controllers/adminController');
 
 const {
@@ -43,5 +45,9 @@ router.get('/mentors/:id/activity', mentorIdParamValidator, validate, getMentorA
 // Team management
 router.get('/teams', listTeams);
 router.patch('/teams/:id/mentor', reassignTeamMentor);
+
+// Submission management
+router.get('/submissions', listSubmissions);
+router.get('/submissions/:submissionId', getAdminSubmissionDetails);
 
 module.exports = router;

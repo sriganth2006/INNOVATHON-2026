@@ -16,6 +16,7 @@ import {
   X,
   Shield,
   Layers,
+  FileText,
 } from 'lucide-react';
 
 export default function DashboardLayout() {
@@ -37,10 +38,12 @@ export default function DashboardLayout() {
       { name: 'Students', path: '/admin/students', icon: Users },
       { name: 'Mentors', path: '/admin/mentors', icon: GraduationCap },
       { name: 'Teams', path: '/admin/teams', icon: Shield },
+      { name: 'Round 1 Submissions', path: '/admin/round1', icon: FileText },
     ],
     mentor: [
       { name: 'Dashboard', path: '/mentor/dashboard', icon: LayoutDashboard },
       { name: 'Assigned Teams', path: '/mentor/teams', icon: Users },
+      { name: 'Submissions', path: '/mentor/submissions', icon: FileText },
       { name: 'Profile & Settings', path: '/mentor/profile', icon: User },
     ],
     student: [

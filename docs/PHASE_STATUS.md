@@ -14,7 +14,7 @@
 | 2 | Student Authentication and OTP | COMPLETED | 2026-11-18 |
 | 3 | Admin and Mentor Management | COMPLETED | 2026-11-18 |
 | 4 | Team Management | COMPLETED | 2026-11-18 |
-| 5 | Round 1 Submissions | NOT STARTED | — |
+| 5 | Round 1 Submissions | COMPLETED | 2026-11-18 |
 | 6 | Payments and Round 2 / Round 3 Management | NOT STARTED | — |
 | 7 | Results and Email Notifications | NOT STARTED | — |
 | 8 | CSV/PDF Exports and Guidelines | NOT STARTED | — |
@@ -259,17 +259,101 @@
 ---
 
 ### Phase 5: Round 1 Submissions
-- **Status:** NOT STARTED
+- **Status:** COMPLETED
 - **Completion Notes:**
-  - _Pending implementation._
+  - Installed and configured `multer@2.5.0` with disk storage in `backend/uploads/submissions/round1/`, strictly limited to 10 MB per document and filtering exclusively for `.pdf` extensions.
+  - Implemented comprehensive file security utility (`backend/src/utils/fileSecurity.js`):
+    - Magic bytes validation enforcing `%PDF-` (`0x25 0x50 0x44 0x46 0x2D`) via file descriptor reading, preventing MIME-type spoofing or binary executables masked as PDFs.
+    - Strict Google Drive and Google Docs URL regex validation verifying valid domains (`drive.google.com`, `docs.google.com`) and extractable alphanumeric document/file IDs (including `/open?id=...` parameter parsing).
+    - Absolute path containment checking (`resolveContainedFilePath`) ensuring requested files resolve strictly within `UPLOAD_DIR`, mitigating directory traversal attacks.
+    - Original filename sanitization (`sanitizeDownloadFilename`) removing non-printable/control characters and normalizing whitespace for safe `Content-Disposition` header rendering.
+  - Enhanced database schemas:
+    - `backend/src/models/Mentor.js`: Added `eligibilityLockVersion: { type: Number, default: 0 }` to provide write-intent concurrency locking on mentor documents during multi-document transactions.
+    - `backend/src/models/HackathonSettings.js`: Added `round1Deadline: { type: Date, default: null }`.
+    - `backend/src/models/Submission.js`: Added `title` / `projectTitle` virtual, `abstract`, `problemStatement`, `proposedSolution`, `techStack`, `driveLink`, `status` (`'Under Review'`, `'Feedback Provided'`, `'Shortlisted'`, `'Rejected'`), `submittedBy`, `submittedAt`, `lastEditedAt`, `files` array, `documentFile` virtual, and preserved the unique index on `{ team: 1, round: 1 }`.
+  - Implemented transactional Round 1 concept submission (`submitRound1`):
+    - Requires student email verification (`user.isVerified === true`).
+    - Enforces both `settings.round1Open !== false` and `Date.now() <= settings.round1Deadline`.
+    - Enforces dynamic minimum team size (`settings.teamSize.min || 4`) and verifies student is the team leader.
+    - Concurrency-safe mentor eligibility check using `Mentor.findOneAndUpdate({ _id: mentor, isActive: true }, { $inc: { eligibilityLockVersion: 1 } }, { session })`.
+    - Validates presence of at least one document source (PDF upload or valid Google Drive link).
+    - Atomically creates `Submission` and sets `team.isLocked = true` and `team.status = 'Pending'`.
+    - Cleans up uploaded files immediately if transaction rolls back.
+  - Implemented transactional Round 1 submission editing (`editRound1`):
+    - Enforces leader role, email verification, open round, and pre-deadline window.
+    - Preserves existing submission and disk files if edit transaction fails.
+    - Allows metadata edits without re-uploading file.
+    - On PDF replacement: stores new file, commits transaction, and safely deletes previous PDF only after transaction commit.
+    - Resets submission status back to `'Under Review'` while preserving existing mentor feedback history.
+  - Implemented secure document streaming (`streamDocumentFile`):
+    - Mounts `GET /api/submissions/:submissionId/document`.
+    - Enforces strict authorization (admin, team member, or assigned active mentor). Cross-team access rejected with HTTP 403.
+    - Sends `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
+    - Validates path containment and streams file to client.
+  - Implemented mentor review endpoints (`getAssignedSubmissions`, `getSubmissionDetails`, `addMentorFeedback`):
+    - Mounts `POST /api/mentor/submissions/:submissionId/feedback`.
+    - Appends mentor comments to feedback history and transitions submission status to `'Feedback Provided'`.
+  - Implemented admin inspection endpoints (`listSubmissions`, `getAdminSubmissionDetails`):
+    - Mounts `GET /api/admin/submissions` with search and round filtering.
+  - Built comprehensive responsive React frontend portals:
+    - `Round1SubmissionModal.jsx`: Multi-field modal for submission and editing with real-time word/character count, PDF dropzone with 10 MB limit, Drive URL helper, and team lock alert banner.
+    - `TeamManagement.jsx`: Updated student portal showing Round 1 Concept Submission card with status badge (`Under Review`, `Feedback Provided`), concept summary, PDF download link, Drive link button, mentor feedback history viewer, and Edit Concept button.
+    - `MentorSubmissions.jsx`: Dedicated mentor review dashboard listing assigned submissions, concept detail inspector, PDF viewer/downloader, and mentor review feedback posting form.
+    - `AdminRound1.jsx`: Comprehensive admin directory of all hackathon submissions with filtering by status and domain, full concept inspector, and document streamer.
+    - `DashboardLayout.jsx` & `App.jsx`: Wired up routes `/admin/round1` and `/mentor/submissions` with navigation sidebar items and role guards.
 - **Files Created / Modified:**
-  - _None yet._
+  - `backend/package.json`, `backend/package-lock.json`
+  - `backend/src/models/Mentor.js`, `backend/src/models/HackathonSettings.js`, `backend/src/models/Submission.js`
+  - `backend/src/utils/fileSecurity.js`, `backend/src/middleware/uploadMiddleware.js`
+  - `backend/src/validators/submissionValidators.js`
+  - `backend/src/controllers/submissionController.js`, `backend/src/controllers/adminController.js`, `backend/src/controllers/mentorController.js`
+  - `backend/src/routes/submissionRoutes.js`, `backend/src/routes/adminRoutes.js`, `backend/src/routes/mentorRoutes.js`, `backend/src/app.js`
+  - `backend/tests/phase5_integration_test.js`
+  - `frontend/src/services/submissionService.js`
+  - `frontend/src/pages/student/Round1SubmissionModal.jsx`
+  - `frontend/src/pages/student/TeamManagement.jsx`
+  - `frontend/src/pages/mentor/MentorSubmissions.jsx`
+  - `frontend/src/pages/admin/AdminRound1.jsx`
+  - `frontend/src/layouts/DashboardLayout.jsx`, `frontend/src/App.jsx`
+  - `docs/PHASE_STATUS.md`
 - **Dependencies Installed:**
-  - _None yet._
+  - Backend: `multer@2.5.0`
+  - Frontend: None (reused existing dependencies)
 - **Tests Performed & Actual Results:**
-  - _Not yet tested._
+  - **1. 3-member team submission rejection**: PASSED (HTTP 400 returned: Team must have at least 4 members).
+  - **2. Missing mentor rejection**: PASSED (HTTP 400 returned: Team must have an assigned faculty mentor before submission).
+  - **3. Deactivated mentor rejection**: PASSED (HTTP 400 returned: The assigned faculty mentor is inactive or does not exist).
+  - **4. Mentor deactivation concurrency race**: PASSED (Concurrent submission and admin deactivation serialized via `eligibilityLockVersion` write lock; strictly rejected submission with HTTP 400 when deactivation committed first).
+  - **5. Non-leader student rejection**: PASSED (HTTP 403 returned: Only the Team Leader can submit the concept).
+  - **6. Unverified student rejection**: PASSED (HTTP 403 returned: Please verify your email address via OTP).
+  - **7. Teamless student rejection**: PASSED (HTTP 400 returned: You are not registered with any hackathon team).
+  - **8. Missing document source rejection**: PASSED (HTTP 400 returned: At least one concept document source is required).
+  - **9. Spoofed PDF MIME rejection**: PASSED (HTTP 400 returned: Invalid file format, header does not match valid PDF magic bytes).
+  - **10. Invalid PDF magic bytes rejection**: PASSED (Binary executable rejected with HTTP 400).
+  - **11. PDF > 10MB rejection**: PASSED (HTTP 400 returned: File size exceeds maximum allowed limit of 10 MB).
+  - **12. Invalid Google Drive URL rejection**: PASSED (Non-Drive domains and invalid paths cleanly rejected with HTTP 400).
+  - **13. Initial submission rejected when round1Open === false**: PASSED (HTTP 400 returned: Round 1 submissions are currently closed).
+  - **14. Initial submission rejected after round1Deadline**: PASSED (HTTP 400 returned: Round 1 submission deadline has passed).
+  - **15. Successful initial PDF submission**: PASSED (HTTP 201 returned with `status: 'Under Review'`, document metadata saved).
+  - **16. Team roster locked**: PASSED (`team.isLocked === true` confirmed in database).
+  - **17. Post-lock member removal blocked**: PASSED (HTTP 400 returned: Team is locked after Round 1 submission).
+  - **18. Post-lock join request blocked**: PASSED (HTTP 400 returned: This team is locked for evaluation).
+  - **19. Edit without replacement PDF preserves existing PDF and metadata**: PASSED (HTTP 200 returned, metadata updated, existing file retained on disk).
+  - **20. Successful PDF replacement during edit**: PASSED (HTTP 200 returned, new file stored, old file safely deleted after commit).
+  - **21. Failed edit preserves previous file and DB record**: PASSED (HTTP 400 rollback; previous valid metadata and stored PDF intact).
+  - **22. Simultaneous submission and member removal race condition**: PASSED (Multi-document transaction serialized operations; exactly one succeeded, preventing invalid team sizes).
+  - **23. Unauthorized edit guard**: PASSED (Non-leader member blocked with HTTP 403).
+  - **24. Edit rejected when round1Open === false**: PASSED (HTTP 400 returned: closed by administrator).
+  - **25. Edit rejected after round1Deadline**: PASSED (HTTP 400 returned: deadline has passed).
+  - **26. Secure streaming, cross-team 403, mentor feedback, status reset**: PASSED (Stream returned HTTP 200 with `Cache-Control: private, no-store`; cross-team student blocked with HTTP 403; assigned mentor posted feedback transitioning status to `'Feedback Provided'`; subsequent edit reset status to `'Under Review'` while preserving feedback history).
+  - **Phase 5 Test Suite Summary**: PASSED (All 26/26 tests passed).
+  - **Phase 4 Regression Suite**: PASSED (All 61 assertions passed, 0 failed).
+  - **Phase 3 Regression Suite**: PASSED (All 13 tests passed).
+  - **Phase 2 Regression Suite**: PASSED (All 10 tests passed).
+  - **Frontend Production Build**: PASSED (Vite 6.2.1 compiled 2,234 modules in 7.78s with zero errors).
 - **Known Issues / Remaining Work:**
-  - _None recorded._
+  - None. Phase 5 is fully implemented, verified, and complete.
+  - Phase 6 (Payments and Round 2 / Round 3 Management) requires explicit user approval before starting.
 
 ---
 

@@ -16,11 +16,13 @@ import AdminOverview from './pages/admin/AdminOverview';
 import AdminStudents from './pages/admin/AdminStudents';
 import AdminMentors from './pages/admin/AdminMentors';
 import AdminTeams from './pages/admin/AdminTeams';
+import AdminRound1 from './pages/admin/AdminRound1';
 
 import MentorForcePasswordChange from './pages/mentor/MentorForcePasswordChange';
 import MentorDashboard from './pages/mentor/MentorDashboard';
 import MentorProfile from './pages/mentor/MentorProfile';
 import MentorTeams from './pages/mentor/MentorTeams';
+import MentorSubmissions from './pages/mentor/MentorSubmissions';
 
 function App() {
   return (
@@ -78,6 +80,7 @@ function App() {
           >
             <Route path="/mentor/dashboard" element={<MentorDashboard />} />
             <Route path="/mentor/teams" element={<MentorTeams />} />
+            <Route path="/mentor/submissions" element={<MentorSubmissions />} />
             <Route path="/mentor/profile" element={<MentorProfile />} />
           </Route>
 
@@ -93,6 +96,7 @@ function App() {
             <Route path="/admin/students" element={<AdminStudents />} />
             <Route path="/admin/mentors" element={<AdminMentors />} />
             <Route path="/admin/teams" element={<AdminTeams />} />
+            <Route path="/admin/round1" element={<AdminRound1 />} />
             <Route path="/admin/dashboard" element={<Navigate to="/admin/overview" replace />} />
           </Route>
 

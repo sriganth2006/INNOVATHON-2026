@@ -113,6 +113,7 @@ const hackathonSettingsSchema = new mongoose.Schema(
     // ── Registration Toggles ──────────────────────────────────────────────────
     registrationOpen: { type: Boolean, default: true },
     round1Open: { type: Boolean, default: true },
+    round1Deadline: { type: Date, default: null },
     round2Open: { type: Boolean, default: false },
   },
   {

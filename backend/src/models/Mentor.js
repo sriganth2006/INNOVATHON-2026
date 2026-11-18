@@ -84,6 +84,12 @@ const mentorSchema = new mongoose.Schema(
       default: true,
     },
 
+    /** Monotonically incremented on every eligibility check and admin status change */
+    eligibilityLockVersion: {
+      type: Number,
+      default: 0,
+    },
+
     /** Admin user who created this mentor record */
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,

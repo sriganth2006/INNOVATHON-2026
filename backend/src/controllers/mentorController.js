@@ -7,6 +7,7 @@
 
 const Mentor = require('../models/Mentor');
 const Team = require('../models/Team');
+const Submission = require('../models/Submission');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 
@@ -106,9 +107,97 @@ const getAssignedTeams = asyncHandler(async (req, res) => {
   return sendSuccess(res, 'Assigned teams retrieved successfully.', { teams });
 });
 
+/**
+ * @desc    Get all Round 1 submissions for teams assigned to the logged-in mentor
+ * @route   GET /api/mentor/submissions
+ * @access  Auth (Mentor, password changed)
+ */
+const getAssignedSubmissions = asyncHandler(async (req, res) => {
+  const mentorId = req.user._id;
+
+  const teams = await Team.find({ mentor: mentorId }).select('_id');
+  const teamIds = teams.map((t) => t._id);
+
+  const submissions = await Submission.find({ team: { $in: teamIds }, round: 1 })
+    .populate('team', 'teamId teamName domain college leader members isLocked status')
+    .populate('submittedBy', 'fullName email mobile college')
+    .populate('mentorFeedback.mentor', 'mentorId fullName department')
+    .sort({ createdAt: -1 });
+
+  return sendSuccess(res, 'Assigned submissions retrieved successfully.', { submissions });
+});
+
+/**
+ * @desc    Get details of an assigned team's submission
+ * @route   GET /api/mentor/submissions/:submissionId
+ * @access  Auth (Mentor, password changed)
+ */
+const getSubmissionDetails = asyncHandler(async (req, res) => {
+  const { submissionId } = req.params;
+  const mentorId = req.user._id;
+
+  const submission = await Submission.findById(submissionId)
+    .populate('team', 'teamId teamName domain college leader members mentor isLocked status')
+    .populate('submittedBy', 'fullName email mobile college')
+    .populate('mentorFeedback.mentor', 'mentorId fullName department');
+
+  if (!submission) {
+    return sendError(res, 'Submission not found.', null, 404);
+  }
+
+  const teamMentor = submission.team?.mentor?._id || submission.team?.mentor;
+  if (!teamMentor || teamMentor.toString() !== mentorId.toString()) {
+    return sendError(res, 'Access denied: this team is not assigned to you.', null, 403);
+  }
+
+  return sendSuccess(res, 'Submission details retrieved.', { submission });
+});
+
+/**
+ * @desc    Add review feedback to an assigned team's submission
+ * @route   POST /api/mentor/submissions/:submissionId/feedback
+ * @access  Auth (Mentor, password changed)
+ */
+const addMentorFeedback = asyncHandler(async (req, res) => {
+  const { submissionId } = req.params;
+  const { comment } = req.body;
+  const mentorId = req.user._id;
+
+  const submission = await Submission.findById(submissionId).populate('team');
+  if (!submission) {
+    return sendError(res, 'Submission not found.', null, 404);
+  }
+
+  const teamMentor = submission.team?.mentor?._id || submission.team?.mentor;
+  if (!teamMentor || teamMentor.toString() !== mentorId.toString()) {
+    return sendError(res, 'Access denied: this team is not assigned to you.', null, 403);
+  }
+
+  // Append new feedback entry (preserving chronological history)
+  submission.mentorFeedback.push({
+    mentor: mentorId,
+    comment: comment.trim(),
+    givenAt: new Date(),
+  });
+
+  submission.status = 'Feedback Provided';
+  await submission.save();
+
+  const populated = await Submission.findById(submissionId)
+    .populate('mentorFeedback.mentor', 'mentorId fullName department');
+
+  return sendSuccess(res, 'Mentor feedback posted successfully.', {
+    submission: populated,
+    mentorFeedback: populated.mentorFeedback,
+  });
+});
+
 module.exports = {
   lookupMentorById,
   getMentorProfile,
   updateMentorProfile,
   getAssignedTeams,
+  getAssignedSubmissions,
+  getSubmissionDetails,
+  addMentorFeedback,
 };

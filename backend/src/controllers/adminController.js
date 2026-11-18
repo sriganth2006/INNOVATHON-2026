@@ -10,6 +10,7 @@ const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Mentor = require('../models/Mentor');
 const Team = require('../models/Team');
+const Submission = require('../models/Submission');
 const EmailDeliveryLog = require('../models/EmailDeliveryLog');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
@@ -324,6 +325,7 @@ const toggleMentorStatus = asyncHandler(async (req, res) => {
   }
 
   mentor.isActive = !mentor.isActive;
+  mentor.eligibilityLockVersion = (mentor.eligibilityLockVersion || 0) + 1;
   await mentor.save();
 
   return sendSuccess(res, `Mentor account ${mentor.isActive ? 'activated' : 'deactivated'} successfully.`, {
@@ -534,6 +536,95 @@ const reassignTeamMentor = asyncHandler(async (req, res) => {
   return sendSuccess(res, 'Team mentor reassigned successfully.', { team: populated });
 });
 
+/**
+ * @desc    List all Round 1 submissions with filtering and pagination
+ * @route   GET /api/admin/submissions
+ * @access  Auth (Admin)
+ */
+const listSubmissions = asyncHandler(async (req, res) => {
+  const { round = 1, domain, college, status, search, page = 1, limit = 15 } = req.query;
+
+  const query = { round: Number(round) };
+  if (status) {
+    query.status = status;
+  }
+
+  // If domain, college, or search specified, find matching teams first
+  const teamQuery = {};
+  if (domain) teamQuery.domain = domain;
+  if (college) teamQuery.college = new RegExp(college.trim(), 'i');
+  if (search) {
+    teamQuery.$or = [
+      { teamName: new RegExp(search.trim(), 'i') },
+      { teamId: new RegExp(search.trim().toUpperCase(), 'i') },
+    ];
+  }
+
+  if (domain || college || search) {
+    const matchingTeams = await Team.find(teamQuery).select('_id');
+    query.team = { $in: matchingTeams.map((t) => t._id) };
+  }
+
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 15));
+  const skip = (pageNum - 1) * limitNum;
+
+  const [submissions, total] = await Promise.all([
+    Submission.find(query)
+      .populate({
+        path: 'team',
+        select: 'teamId teamName domain college leader members mentor isLocked status',
+        populate: [
+          { path: 'leader', select: 'fullName email mobile college' },
+          { path: 'mentor', select: 'mentorId fullName department designation' },
+        ],
+      })
+      .populate('submittedBy', 'fullName email')
+      .populate('mentorFeedback.mentor', 'mentorId fullName department')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limitNum),
+    Submission.countDocuments(query),
+  ]);
+
+  return sendSuccess(res, 'Submissions retrieved successfully.', {
+    submissions,
+    pagination: {
+      total,
+      page: pageNum,
+      limit: limitNum,
+      pages: Math.ceil(total / limitNum) || 1,
+    },
+  });
+});
+
+/**
+ * @desc    Get detailed submission view for admin
+ * @route   GET /api/admin/submissions/:submissionId
+ * @access  Auth (Admin)
+ */
+const getAdminSubmissionDetails = asyncHandler(async (req, res) => {
+  const { submissionId } = req.params;
+
+  const submission = await Submission.findById(submissionId)
+    .populate({
+      path: 'team',
+      populate: [
+        { path: 'leader', select: 'fullName email mobile college department year' },
+        { path: 'members', select: 'fullName email mobile college department year' },
+        { path: 'mentor', select: 'mentorId fullName department designation organization' },
+      ],
+    })
+    .populate('submittedBy', 'fullName email mobile')
+    .populate('mentorFeedback.mentor', 'mentorId fullName department designation');
+
+  if (!submission) {
+    return sendError(res, 'Submission not found.', null, 404);
+  }
+
+  return sendSuccess(res, 'Submission details retrieved.', { submission });
+});
+
 module.exports = {
   getOverviewStats,
   listStudents,
@@ -544,4 +635,6 @@ module.exports = {
   getMentorActivity,
   listTeams,
   reassignTeamMentor,
+  listSubmissions,
+  getAdminSubmissionDetails,
 };

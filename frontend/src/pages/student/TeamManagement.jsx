@@ -8,6 +8,8 @@ import React, { useState, useEffect } from 'react';
 import teamService from '../../services/teamService';
 import settingsService from '../../services/settingsService';
 import mentorService from '../../services/mentorService';
+import submissionService from '../../services/submissionService';
+import Round1SubmissionModal from './Round1SubmissionModal';
 import { toast } from 'react-hot-toast';
 import {
   Users,
@@ -26,6 +28,11 @@ import {
   GraduationCap,
   ExternalLink,
   ChevronRight,
+  FileText,
+  Download,
+  Edit3,
+  Clock,
+  Lock,
 } from 'lucide-react';
 
 export default function TeamManagement({ onTeamStateChange }) {
@@ -56,6 +63,10 @@ export default function TeamManagement({ onTeamStateChange }) {
   // Copy Link State
   const [copiedLink, setCopiedLink] = useState(false);
 
+  // Round 1 Submission State
+  const [submissionData, setSubmissionData] = useState(null);
+  const [showSubmissionModal, setShowSubmissionModal] = useState(false);
+
   const fetchTeamDetails = async () => {
     setLoading(true);
     try {
@@ -69,6 +80,18 @@ export default function TeamManagement({ onTeamStateChange }) {
         if (onTeamStateChange) {
           onTeamStateChange(teamRes.data.hasTeam);
         }
+
+        // If team exists, also load submission status
+        if (teamRes.data?.hasTeam) {
+          try {
+            const subRes = await submissionService.getMyTeamSubmission();
+            if (subRes.success) {
+              setSubmissionData(subRes.data);
+            }
+          } catch {
+            // Non-blocking
+          }
+        }
       }
       if (settingsRes.success) {
         setPublicSettings(settingsRes.data);
@@ -80,6 +103,24 @@ export default function TeamManagement({ onTeamStateChange }) {
       toast.error(err.response?.data?.message || 'Failed to load team data');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDownloadDocument = async (subId, filename) => {
+    try {
+      toast.loading('Downloading document...', { id: 'download' });
+      const response = await submissionService.downloadDocument(subId);
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename || 'concept.pdf');
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success('Document downloaded', { id: 'download' });
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to download document', { id: 'download' });
     }
   };
 
@@ -328,6 +369,177 @@ export default function TeamManagement({ onTeamStateChange }) {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Phase 5: Round 1 Concept Submission Section */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl text-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+            <div>
+              <div className="flex items-center space-x-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider mb-1">
+                <FileText className="w-4 h-4" />
+                <span>Round 1: Concept Submission (FREE)</span>
+              </div>
+              <h3 className="text-xl font-bold text-white">
+                {submissionData?.hasSubmitted ? submissionData.submission.title : 'Concept Paper & Project Abstract'}
+              </h3>
+            </div>
+
+            <div>
+              {submissionData?.hasSubmitted ? (
+                <div className="flex items-center space-x-2">
+                  <span
+                    className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${
+                      submissionData.submission.status === 'Feedback Provided'
+                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                        : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                    }`}
+                  >
+                    <Clock className="w-3.5 h-3.5 mr-1.5" />
+                    {submissionData.submission.status}
+                  </span>
+                  {isLeader && (
+                    <button
+                      onClick={() => setShowSubmissionModal(true)}
+                      className="inline-flex items-center px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-sm"
+                    >
+                      <Edit3 className="w-3.5 h-3.5 mr-1" />
+                      Edit Concept
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  {meetsMinSize && team.mentor ? (
+                    isLeader ? (
+                      <button
+                        onClick={() => setShowSubmissionModal(true)}
+                        className="inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-600/30"
+                      >
+                        <FileText className="w-4 h-4 mr-1.5" />
+                        Submit Concept Document
+                      </button>
+                    ) : (
+                      <span className="text-xs text-amber-400 italic">
+                        Team ready. Waiting for Team Leader ({team.leader?.fullName}) to submit.
+                      </span>
+                    )
+                  ) : (
+                    <span className="text-xs text-slate-500 italic">
+                      Locked — Complete roster (min {minRequired}) & faculty mentor required to submit.
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Submission Details or Placeholder */}
+          {submissionData?.hasSubmitted ? (
+            <div className="pt-4 space-y-4 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-slate-800/40 p-3.5 rounded-xl border border-slate-800 space-y-1">
+                  <span className="text-slate-400 uppercase tracking-wider font-semibold text-[10px]">
+                    Executive Abstract
+                  </span>
+                  <p className="text-slate-300 leading-relaxed line-clamp-3">
+                    {submissionData.submission.abstract}
+                  </p>
+                </div>
+                <div className="bg-slate-800/40 p-3.5 rounded-xl border border-slate-800 space-y-1">
+                  <span className="text-slate-400 uppercase tracking-wider font-semibold text-[10px]">
+                    Technology Stack
+                  </span>
+                  <p className="text-slate-300 font-mono">
+                    {submissionData.submission.techStack}
+                  </p>
+                </div>
+              </div>
+
+              {/* Document Actions */}
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                {submissionData.submission.files?.length > 0 && (
+                  <button
+                    onClick={() =>
+                      handleDownloadDocument(
+                        submissionData.submission._id,
+                        submissionData.submission.files[0].originalName
+                      )
+                    }
+                    className="inline-flex items-center px-3 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-600 text-white font-medium text-xs transition"
+                  >
+                    <Download className="w-3.5 h-3.5 mr-1.5" />
+                    Download Submitted PDF ({submissionData.submission.files[0].originalName})
+                  </button>
+                )}
+                {submissionData.submission.driveLink && (
+                  <a
+                    href={submissionData.submission.driveLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium text-xs transition"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
+                    Open Google Drive Link
+                  </a>
+                )}
+                {submissionData.submission.lastEditedAt && (
+                  <span className="text-[11px] text-slate-500 ml-auto">
+                    Last edited: {new Date(submissionData.submission.lastEditedAt).toLocaleString('en-IN')}
+                  </span>
+                )}
+              </div>
+
+              {/* Mentor Feedback History */}
+              {submissionData.submission.mentorFeedback?.length > 0 && (
+                <div className="pt-4 border-t border-slate-800 space-y-2.5">
+                  <span className="text-slate-400 uppercase tracking-wider font-semibold text-[10px]">
+                    Faculty Mentor Review Feedback ({submissionData.submission.mentorFeedback.length})
+                  </span>
+                  <div className="space-y-2">
+                    {submissionData.submission.mentorFeedback.map((fb, idx) => {
+                      const isPriorRevision =
+                        submissionData.submission.lastEditedAt &&
+                        new Date(fb.givenAt) < new Date(submissionData.submission.lastEditedAt);
+
+                      return (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-xl bg-slate-800/40 border border-slate-800 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-semibold text-indigo-400">
+                              {fb.mentor?.fullName || 'Faculty Mentor'}
+                            </span>
+                            <div className="flex items-center space-x-2">
+                              {isPriorRevision ? (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                                  Previous Revision Feedback
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                                  Current Revision Feedback
+                                </span>
+                              )}
+                              <span className="text-slate-500">
+                                {new Date(fb.givenAt).toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          </div>
+                          <p className="text-slate-300 whitespace-pre-wrap">{fb.comment}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="pt-4 text-xs text-slate-400 flex items-center justify-between">
+              <p>
+                Round 1 concept submission requires a project title, abstract, problem statement, proposed solution, tech stack, and concept document (PDF or Google Drive link).
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Members Roster Table */}
@@ -731,6 +943,14 @@ export default function TeamManagement({ onTeamStateChange }) {
           </div>
         </div>
       )}
+
+      {/* Round 1 Concept Submission Modal */}
+      <Round1SubmissionModal
+        isOpen={showSubmissionModal}
+        onClose={() => setShowSubmissionModal(false)}
+        existingSubmission={submissionData?.submission}
+        onSuccess={fetchTeamDetails}
+      />
     </div>
   );
 }

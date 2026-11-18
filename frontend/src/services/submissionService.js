@@ -1,0 +1,64 @@
+/**
+ * submissionService.js — Axios service methods for hackathon submissions:
+ * Student Round 1 submission and edit, mentor review and feedback, and admin directory.
+ */
+
+import api from './api';
+
+export const submissionService = {
+  // Student submission operations
+  submitRound1: async (formData) => {
+    const res = await api.post('/submissions/round1', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  editRound1: async (formData) => {
+    const res = await api.put('/submissions/round1', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  getMyTeamSubmission: async () => {
+    const res = await api.get('/submissions/my-team');
+    return res.data;
+  },
+
+  downloadDocument: async (submissionId) => {
+    const res = await api.get(`/submissions/${submissionId}/document`, {
+      responseType: 'blob',
+    });
+    return res;
+  },
+
+  // Mentor review operations
+  getMentorSubmissions: async () => {
+    const res = await api.get('/mentor/submissions');
+    return res.data;
+  },
+
+  getMentorSubmissionDetails: async (submissionId) => {
+    const res = await api.get(`/mentor/submissions/${submissionId}`);
+    return res.data;
+  },
+
+  addMentorFeedback: async (submissionId, comment) => {
+    const res = await api.post(`/mentor/submissions/${submissionId}/feedback`, { comment });
+    return res.data;
+  },
+
+  // Admin submission operations
+  getAdminSubmissions: async (params) => {
+    const res = await api.get('/admin/submissions', { params });
+    return res.data;
+  },
+
+  getAdminSubmissionDetails: async (submissionId) => {
+    const res = await api.get(`/admin/submissions/${submissionId}`);
+    return res.data;
+  },
+};
+
+export default submissionService;

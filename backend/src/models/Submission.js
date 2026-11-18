@@ -48,13 +48,22 @@ const submissionSchema = new mongoose.Schema(
 
     // ── Round 1 fields ──────────────────────────────────────────────────────
     /** Project title */
-    title: { type: String, trim: true },
+    title: { type: String, trim: true, required: true },
+
+    /** Executive abstract */
+    abstract: { type: String, trim: true, required: true },
 
     /** Problem being addressed */
-    problemStatement: { type: String, trim: true },
+    problemStatement: { type: String, trim: true, required: true },
 
     /** Proposed solution description */
-    proposedSolution: { type: String, trim: true },
+    proposedSolution: { type: String, trim: true, required: true },
+
+    /** Technology stack */
+    techStack: { type: String, trim: true, required: true },
+
+    /** Google Drive alternative link */
+    driveLink: { type: String, trim: true, default: null },
 
     /** What makes the idea innovative and unique */
     innovationUniqueness: { type: String, trim: true },
@@ -84,6 +93,13 @@ const submissionSchema = new mongoose.Schema(
     // ── Mentor feedback (populated after review) ────────────────────────────
     mentorFeedback: [mentorFeedbackSchema],
 
+    // ── Submission Status Lifecycle ─────────────────────────────────────────
+    status: {
+      type: String,
+      enum: ['Under Review', 'Feedback Provided', 'Shortlisted', 'Rejected'],
+      default: 'Under Review',
+    },
+
     /** User who made the submission (team leader) */
     submittedBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -93,12 +109,33 @@ const submissionSchema = new mongoose.Schema(
     /** Timestamp of submission */
     submittedAt: {
       type: Date,
+      default: Date.now,
+    },
+
+    /** Timestamp of latest edit */
+    lastEditedAt: {
+      type: Date,
+      default: null,
     },
   },
   {
     timestamps: true,
   }
 );
+
+// ── Virtuals ──────────────────────────────────────────────────────────────────
+submissionSchema.virtual('documentFile').get(function () {
+  return this.files && this.files.length > 0 ? this.files[0] : null;
+});
+
+submissionSchema.virtual('projectTitle').get(function () {
+  return this.title;
+}).set(function (val) {
+  this.title = val;
+});
+
+submissionSchema.set('toJSON', { virtuals: true });
+submissionSchema.set('toObject', { virtuals: true });
 
 // ── Indexes ───────────────────────────────────────────────────────────────────
 
