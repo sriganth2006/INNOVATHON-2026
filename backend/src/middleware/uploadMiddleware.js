@@ -19,8 +19,9 @@ const UPLOAD_ROUND1_DIR = path.resolve(__dirname, '../../uploads/submissions/rou
 const UPLOAD_ROUND2_DIR = path.resolve(__dirname, '../../uploads/submissions/round2');
 const UPLOAD_QR_DIR = path.resolve(__dirname, '../../uploads/settings/qr');
 const UPLOAD_PAYMENT_DIR = path.resolve(__dirname, '../../uploads/payments');
+const UPLOAD_GUIDELINES_DIR = path.resolve(__dirname, '../../uploads/guidelines');
 
-const directories = [UPLOAD_ROUND1_DIR, UPLOAD_ROUND2_DIR, UPLOAD_QR_DIR, UPLOAD_PAYMENT_DIR];
+const directories = [UPLOAD_ROUND1_DIR, UPLOAD_ROUND2_DIR, UPLOAD_QR_DIR, UPLOAD_PAYMENT_DIR, UPLOAD_GUIDELINES_DIR];
 for (const dir of directories) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -185,14 +186,50 @@ function uploadPaymentScreenshot(req, res, next) {
   });
 }
 
+// Guidelines PDF Uploader (10 MB max, PDF only)
+const guidelinesStorage = createDiskStorage(UPLOAD_GUIDELINES_DIR, 'guidelines');
+function guidelinesFilter(req, file, cb) {
+  const ext = path.extname(file.originalname).toLowerCase();
+  const mime = (file.mimetype || '').toLowerCase();
+  if (ext === '.pdf' && (mime === 'application/pdf' || mime === 'application/x-pdf')) {
+    return cb(null, true);
+  }
+  const err = new Error('Invalid file type. Only PDF documents (.pdf) are permitted.');
+  err.code = 'INVALID_FILE_TYPE';
+  return cb(err, false);
+}
+
+const multerGuidelines = multer({
+  storage: guidelinesStorage,
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 }, // 10 MB
+  fileFilter: guidelinesFilter,
+});
+
+function uploadGuidelinesFile(req, res, next) {
+  multerGuidelines.single('guidelinesPdf')(req, res, (err) => {
+    if (err) {
+      if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return sendError(res, 'File size exceeds maximum allowed limit of 10 MB.', null, 400);
+        }
+        return sendError(res, `Upload error: ${err.message}`, null, 400);
+      }
+      return sendError(res, err.message || 'File upload failed.', null, 400);
+    }
+    next();
+  });
+}
+
 module.exports = {
   uploadConceptDocument,
   uploadRound2Document,
   uploadPaymentQr,
   uploadPaymentScreenshot,
+  uploadGuidelinesFile,
   UPLOAD_DIR: UPLOAD_ROUND1_DIR,
   UPLOAD_ROUND1_DIR,
   UPLOAD_ROUND2_DIR,
   UPLOAD_QR_DIR,
   UPLOAD_PAYMENT_DIR,
+  UPLOAD_GUIDELINES_DIR,
 };

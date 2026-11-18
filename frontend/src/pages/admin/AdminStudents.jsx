@@ -4,6 +4,7 @@
 
 import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
+import ExportButtons from '../../components/common/ExportButtons';
 import { toast } from 'react-hot-toast';
 import {
   Search,
@@ -82,14 +83,25 @@ export default function AdminStudents() {
             Total {total} students registered across all participating colleges.
           </p>
         </div>
-        <button
-          onClick={() => fetchStudents(page)}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors shadow-sm self-start sm:self-auto"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-indigo-600' : ''}`} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-3 self-start sm:self-auto">
+          <ExportButtons
+            resource="students"
+            filters={{
+              search: search.trim() || undefined,
+              college: college.trim() || undefined,
+              year: year || undefined,
+            }}
+            title="Students"
+          />
+          <button
+            onClick={() => fetchStudents(page)}
+            disabled={loading}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors shadow-sm"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-indigo-600' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {/* Search & Filter Bar */}

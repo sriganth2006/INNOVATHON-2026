@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react';
 import teamService from '../../services/teamService';
 import settingsService from '../../services/settingsService';
 import mentorService from '../../services/mentorService';
+import ExportButtons from '../../components/common/ExportButtons';
 import { toast } from 'react-hot-toast';
 import {
   Users,
@@ -145,6 +146,15 @@ export default function AdminTeams() {
           </p>
         </div>
         <div className="flex items-center space-x-3">
+          <ExportButtons
+            resource="teams"
+            filters={{
+              search: search.trim() || undefined,
+              status: statusFilter || undefined,
+              domain: domainFilter || undefined,
+            }}
+            title="Teams"
+          />
           <button
             onClick={() => fetchTeams(pagination.page)}
             disabled={loading}

@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
+import ExportButtons from '../../components/common/ExportButtons';
 import { toast } from 'react-hot-toast';
 import {
   GraduationCap,
@@ -142,6 +143,11 @@ export default function AdminMentors() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <ExportButtons
+            resource="mentors"
+            filters={{ search: search.trim() || undefined }}
+            title="Mentors"
+          />
           <button
             onClick={() => fetchMentors()}
             disabled={loading}

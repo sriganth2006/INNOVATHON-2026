@@ -6,6 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import submissionService from '../../services/submissionService';
 import settingsService from '../../services/settingsService';
+import ExportButtons from '../../components/common/ExportButtons';
 import { toast } from 'react-hot-toast';
 import {
   FileText,
@@ -112,6 +113,14 @@ export default function AdminRound1() {
           </p>
         </div>
         <div className="flex items-center space-x-3">
+          <ExportButtons
+            resource="round1-submissions"
+            filters={{
+              search: search.trim() || undefined,
+              status: selectedStatus || undefined,
+            }}
+            title="Round 1 Submissions"
+          />
           <button
             onClick={() => fetchSubmissions(pagination.page)}
             disabled={loading}

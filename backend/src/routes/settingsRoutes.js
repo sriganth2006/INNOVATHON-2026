@@ -17,15 +17,44 @@ const {
   getRound2Fee,
   updateRound3Fee,
   getRound3Fee,
+  uploadGuidelinesPdf,
+  deleteCustomGuidelinesPdf,
+  downloadGuidelinesPdf,
+  updateGuidelinesRules,
 } = require('../controllers/settingsController');
 
 const { round3VenueValidator } = require('../validators/paymentValidators');
 const { validate } = require('../middleware/validateMiddleware');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
-const { uploadPaymentQr: uploadQrMiddleware } = require('../middleware/uploadMiddleware');
+const {
+  uploadPaymentQr: uploadQrMiddleware,
+  uploadGuidelinesFile: uploadGuidelinesMiddleware,
+} = require('../middleware/uploadMiddleware');
 
 // ── Public Routes ─────────────────────────────────────────────────────────────
 router.get('/public', getPublicSettings);
+router.get('/guidelines/download', downloadGuidelinesPdf);
+
+// ── Guidelines PDF Routes ─────────────────────────────────────────────────────
+router.post(
+  '/guidelines',
+  protect,
+  authorizeRoles('admin'),
+  uploadGuidelinesMiddleware,
+  uploadGuidelinesPdf
+);
+router.delete(
+  '/guidelines',
+  protect,
+  authorizeRoles('admin'),
+  deleteCustomGuidelinesPdf
+);
+router.put(
+  '/guidelines/rules',
+  protect,
+  authorizeRoles('admin'),
+  updateGuidelinesRules
+);
 
 // ── Payment QR Routes ─────────────────────────────────────────────────────────
 router.post(

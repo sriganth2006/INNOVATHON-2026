@@ -90,6 +90,33 @@ const hackathonSettingsSchema = new mongoose.Schema(
 
     // ── Guidelines PDF ────────────────────────────────────────────────────────
     guidelinesPdfPath: { type: String },
+    guidelinesPdfOriginalName: { type: String, trim: true },
+    guidelinesPdfUploadedAt: { type: Date },
+    guidelinesPdfFileSize: { type: Number },
+
+    // ── Submission Instructions ───────────────────────────────────────────────
+    submissionInstructions: {
+      round1: {
+        type: String,
+        default: 'Submit an abstract concept paper (PDF, PPT, or Word document) or a Google Drive link. Optional 2-minute video pitch.',
+      },
+      round2: {
+        type: String,
+        default: 'Submit technical architecture, framework selections, programming languages, and prototyping document/archive.',
+      },
+      round3: {
+        type: String,
+        default: '24-hour on-campus development sprint at SRIT. Bring college ID cards and personal development hardware.',
+      },
+      _id: false,
+    },
+
+    // ── Payment Rules ─────────────────────────────────────────────────────────
+    paymentRules: [
+      {
+        type: String,
+      },
+    ],
 
     // ── Round 3 Venue ─────────────────────────────────────────────────────────
     round3Venue: {

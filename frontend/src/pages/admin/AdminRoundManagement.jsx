@@ -9,6 +9,7 @@
 import React, { useState, useEffect } from 'react';
 import paymentService from '../../services/paymentService';
 import submissionService from '../../services/submissionService';
+import ExportButtons from '../../components/common/ExportButtons';
 import { toast } from 'react-hot-toast';
 import {
   Layers,
@@ -393,14 +394,42 @@ export default function AdminRoundManagement() {
           </p>
         </div>
 
-        <button
-          onClick={loadTabData}
-          disabled={loading}
-          className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition self-start md:self-auto"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh Data
-        </button>
+        <div className="flex items-center gap-3 self-start md:self-auto">
+          {activeTab === 'round1' && (
+            <ExportButtons resource="round1-submissions" title="Round 1 Submissions" />
+          )}
+          {activeTab === 'payments' && (
+            <ExportButtons
+              resource="payments"
+              filters={{
+                status: paymentStatusFilter || undefined,
+                round: paymentRoundFilter || undefined,
+              }}
+              title="Payments"
+            />
+          )}
+          {activeTab === 'round2' && (
+            <ExportButtons
+              resource="round2-submissions"
+              title="Round 2 Submissions"
+            />
+          )}
+          {activeTab === 'round3' && (
+            <ExportButtons
+              resource="results"
+              filters={{ round: 'Round 3' }}
+              title="Finalists"
+            />
+          )}
+          <button
+            onClick={loadTabData}
+            disabled={loading}
+            className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh Data
+          </button>
+        </div>
       </div>
 
       {/* Tabs */}

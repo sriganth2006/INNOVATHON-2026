@@ -23,6 +23,7 @@ import AdminTeams from './pages/admin/AdminTeams';
 import AdminRound1 from './pages/admin/AdminRound1';
 import AdminRoundManagement from './pages/admin/AdminRoundManagement';
 import AdminEmailCenter from './pages/admin/AdminEmailCenter';
+import AdminSettings from './pages/admin/AdminSettings';
 
 import MentorForcePasswordChange from './pages/mentor/MentorForcePasswordChange';
 import MentorDashboard from './pages/mentor/MentorDashboard';
@@ -130,6 +131,7 @@ function App() {
             <Route path="/admin/round1" element={<AdminRound1 />} />
             <Route path="/admin/rounds" element={<AdminRoundManagement />} />
             <Route path="/admin/results" element={<AdminEmailCenter />} />
+            <Route path="/admin/settings" element={<AdminSettings />} />
             <Route path="/admin/dashboard" element={<Navigate to="/admin/overview" replace />} />
           </Route>
 

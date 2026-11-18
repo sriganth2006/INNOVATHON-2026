@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import resultService from '../../services/resultService';
+import ExportButtons from '../../components/common/ExportButtons';
 
 const ROUNDS = ['Round 1', 'Round 2', 'Round 3'];
 
@@ -156,8 +157,14 @@ export default function AdminEmailCenter() {
           </p>
         </div>
 
-        {/* Round Switcher */}
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
+        {/* Export & Round Switcher */}
+        <div className="flex flex-wrap items-center gap-3">
+          <ExportButtons
+            resource="results"
+            filters={{ round: selectedRound }}
+            title={`${selectedRound} Results`}
+          />
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
           {ROUNDS.map((r) => (
             <button
               key={r}
@@ -174,6 +181,7 @@ export default function AdminEmailCenter() {
               {r}
             </button>
           ))}
+          </div>
         </div>
       </div>
 

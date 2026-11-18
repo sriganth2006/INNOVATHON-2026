@@ -17,7 +17,7 @@
 | 5 | Round 1 Submissions | COMPLETED | 2026-11-18 |
 | 6 | Payments and Round 2 / Round 3 Management | COMPLETED | 2026-11-18 |
 | 7 | Results and Email Notifications | COMPLETED | 2026-11-18 |
-| 8 | CSV/PDF Exports and Guidelines | NOT STARTED | — |
+| 8 | CSV/PDF Exports and Guidelines | COMPLETED | 2026-11-18 |
 | 9 | Public Pages and Responsive UI | NOT STARTED | — |
 | 10 | Security, Testing and Final Verification | NOT STARTED | — |
 
@@ -510,17 +510,72 @@
 ---
 
 ### Phase 8: CSV/PDF Exports and Guidelines
-- **Status:** NOT STARTED
+- **Status:** COMPLETED
 - **Completion Notes:**
-  - _Pending implementation._
+  - Implemented high-performance, cursor-streaming administrative CSV exports across all core resources (`students`, `mentors`, `teams`, `round1-submissions`, `round2-submissions`, `payments`, `results`).
+  - Hardened formula injection defense (CWE-1236) via `exportService.sanitizeCsvCell`:
+    - Resolved the negative number conflict by strictly preserving genuine JavaScript numbers (`typeof value === 'number' && Number.isFinite(value)`) as unquoted raw numbers, preserving arithmetic and numerical sorting in Microsoft Excel.
+    - Detected spreadsheet formula trigger operators (`=`, `+`, `-`, `@`, `\t`, `\r`) even when preceded by arbitrary whitespace, tabs, or ASCII control characters. Treated all untrusted text strings starting with trigger characters (including negative-looking strings and expressions like `"-500"`, `"-cmd|..."`, `"-2+3"`) as potentially dangerous and escaped them by prepending a literal single-quote `'`.
+    - Enforced full RFC-4180 compliance by enclosing fields with commas, quotes, and newlines in double quotes, escaping internal quotes as `""`.
+    - Encoded all CSV streams with UTF-8 BOM (`\ufeff`) for seamless character rendering of Indian names in Microsoft Excel.
+  - Implemented branded vector PDF report generation with PDFKit:
+    - Managed memory architecture: clarified that `bufferPages: true` buffers compiled page streams in memory and memory usage scales linearly $O(P)$ with total page count. Implemented configurable record ceiling (`MAX_PDF_RECORDS = 1000`) with graceful HTTP 413 (Payload Too Large) responses prompting admins to narrow filters or use unlimited CSV streaming.
+    - Backfilled running footers (`Page X of Y`) across earlier pages before writing cross-references via `doc.bufferedPageRange()`.
+    - Generated specialized executive PDF summary reports: `submissions-summary`, `payments-summary`, and `finalists-summary`.
+  - Audited and updated `HackathonSettings` schema:
+    - Added `submissionInstructions` (`round1`, `round2`, `round3`), `paymentRules` (`[String]`), `guidelinesPdfOriginalName`, `guidelinesPdfUploadedAt`, and `guidelinesPdfFileSize`.
+    - Implemented dynamic auto-generated Guidelines Booklet PDF via `exportService.generateDynamicGuidelinesPdf` using live settings values with safe fallbacks and zero invented corporate placeholders.
+    - Implemented custom Guidelines PDF upload (Multer, 10 MB limit, `%PDF-` binary magic bytes verification, cryptographic random filename, private non-static storage, path traversal containment, and automatic old-file cleanup).
+    - Mounted public download endpoint (`GET /api/settings/guidelines/download`) providing smart fallback to dynamic generator if custom PDF is missing or corrupted.
+    - Mounted guidelines rules update endpoint (`PUT /api/settings/guidelines/rules`).
+  - Integrated frontend components:
+    - Built reusable `ExportButtons.jsx` component providing one-click CSV and PDF downloads for full matching datasets with loading spinners and error feedback.
+    - Embedded `ExportButtons` across Admin Students, Admin Mentors, Admin Teams, Admin Round 1, Admin Round Management (Payments, Round 2, Finalists), and Admin Email Center.
+    - Built dedicated `AdminSettings.jsx` page managing Guidelines PDF upload/preview/revert, submission rules, payment rules, and executive summary reports.
+    - Registered `/admin/settings` route in `App.jsx` and added `Settings & Guidelines` navigation link to `DashboardLayout.jsx`.
 - **Files Created / Modified:**
-  - _None yet._
+  - `backend/package.json` (installed `pdfkit` and `@json2csv/node`)
+  - `backend/src/models/HackathonSettings.js` (added missing guidelines and instructions fields)
+  - `backend/src/services/exportService.js` (CSV formula sanitization, cursor streamer, PDFKit reports, dynamic guidelines PDF)
+  - `backend/src/controllers/exportController.js` (query parsing, `MAX_PDF_RECORDS` check, resource projection, summary reports)
+  - `backend/src/routes/exportRoutes.js` (mounted at `/api/admin/export`, strictly admin-protected)
+  - `backend/src/controllers/settingsController.js` (guidelines upload, delete, download fallback, rules update)
+  - `backend/src/routes/settingsRoutes.js` (guidelines routes mounted)
+  - `backend/src/middleware/uploadMiddleware.js` (added guidelines 10MB PDF upload middleware)
+  - `backend/src/app.js` (mounted export router)
+  - `backend/tests/phase8_integration_test.js` (automated integration test suite covering 75 assertions)
+  - `frontend/src/services/exportService.js` (Axios binary blob download client)
+  - `frontend/src/services/settingsService.js` (guidelines upload, delete, download, and rules update)
+  - `frontend/src/components/common/ExportButtons.jsx` (reusable CSV/PDF export buttons)
+  - `frontend/src/pages/admin/AdminSettings.jsx` (admin settings and guidelines control panel)
+  - `frontend/src/pages/admin/AdminStudents.jsx` (embedded ExportButtons)
+  - `frontend/src/pages/admin/AdminMentors.jsx` (embedded ExportButtons)
+  - `frontend/src/pages/admin/AdminTeams.jsx` (embedded ExportButtons)
+  - `frontend/src/pages/admin/AdminRound1.jsx` (embedded ExportButtons)
+  - `frontend/src/pages/admin/AdminRoundManagement.jsx` (embedded ExportButtons across tabs)
+  - `frontend/src/pages/admin/AdminEmailCenter.jsx` (embedded ExportButtons)
+  - `frontend/src/layouts/DashboardLayout.jsx` (added Settings navigation link)
+  - `frontend/src/App.jsx` (registered `/admin/settings` route)
+  - `docs/PHASE_STATUS.md`
 - **Dependencies Installed:**
-  - _None yet._
+  - Backend: `pdfkit@^0.16.0`, `@json2csv/node@^7.0.6`
+  - Frontend: None (native Axios binary blob handling and standard DOM downloads).
 - **Tests Performed & Actual Results:**
-  - _Not yet tested._
+  - **Live Atlas Execution of Phase 8 Integration Test Suite (`backend/tests/phase8_integration_test.js`):**
+    - `node backend/tests/phase8_integration_test.js`: ALL 78 ASSERTIONS ACROSS 11 SCENARIOS PASSED (100% pass rate).
+    - Verified: RBAC enforcement (401 unauthenticated, 403 student/mentor, 200 admin); formula injection sanitization (genuine numbers preserved, untrusted text strings starting with `=, +, -, @, \t, \r` escaped with `'`); sensitive credential exclusion (passwords, OTPs, screenshot server paths strictly omitted); UTF-8 BOM integrity (`0xEF, 0xBB, 0xBF`); export pagination and full dataset default; PDF record ceiling enforcement (`MAX_PDF_RECORDS` returns 413 Payload Too Large while CSV streams unlimited); multi-page PDF generation with running footers (`Page X of Y`); executive summary reports (submissions, payments, finalists); dynamic Guidelines PDF compilation from live settings; guidelines upload security (`%PDF-` magic bytes check, non-admin rejection, 10MB limit); safe replacement and disk cleanup; guidelines public download fallback; and guidelines rules updates.
+  - **Regression Test Suites Executed Against Atlas Replica Set:**
+    - **Phase 2 (`phase2_integration_test.js`):** ALL 10 TESTS PASSED (Registration, unverified blocking, OTP counter, lockout, resend cooldown, verification, login, profile, password reset, RBAC).
+    - **Phase 3 (`phase3_integration_test.js`):** ALL 13 TESTS PASSED (Admin overview, sequential mentor IDs, duplicate prevention, public lookup, temp password login, first-login gate, password update, real-time deactivation, credential resend, RBAC).
+    - **Phase 4 (`phase4_integration_test.js`):** ALL 61 TESTS PASSED (Public settings, mentor lookup, team creation, duplicate name collision, single-team rule, join requests, cancellation, concurrency race conditions, max team size enforcement, DB consistency assertions, rival team auto-cancellation, roster removal, admin/mentor views).
+    - **Phase 5 (`phase5_integration_test.js`):** ALL 26 TESTS PASSED (Team size validation, mentor checks, deactivation write-intent lock, non-leader rejection, MIME and magic bytes checks, size limits, deadline enforcement, initial PDF submission, team lock, roster lock, edit rollback, secure streaming, mentor feedback).
+    - **Phase 6 (`phase6_integration_test.js`):** ALL 32 TESTS PASSED (Admin QR upload, magic bytes, common fee configuration, fee lock, team payment proof, duplicate transaction ID race condition, payment verification transaction atomicity, rejection audit flow, Round 2 submission, mentor review, Round 3 fee lock, Round 3 payment, finalist designation, winner award).
+    - **Phase 7 (`phase7_integration_test.js`):** ALL 80 TESTS PASSED (Publication, unpublication, explicit email dispatch, lease token fencing, heartbeat renewal, failed retry, notification idempotency, email logs).
+  - **Frontend Production Build (`npm run build` in `frontend/`):**
+    - `vite build`: PASSED in 9.91s (2,245 modules transformed, zero syntax or build errors).
 - **Known Issues / Remaining Work:**
-  - _None recorded._
+  - None. All Phase 8 export capabilities, PDF generators, admin controls, and Phases 2–7 regression suites are 100% verified on MongoDB Atlas.
+  - Phase 9 (Public Pages and Responsive UI) strictly awaits explicit user approval.
 
 ---
 

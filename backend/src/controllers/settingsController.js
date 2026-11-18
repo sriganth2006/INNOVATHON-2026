@@ -15,10 +15,12 @@ const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 const {
   verifyImageMagicBytes,
+  verifyPdfMagicBytes,
   resolveContainedFilePath,
   sanitizeDownloadFilename,
 } = require('../utils/fileSecurity');
-const { UPLOAD_QR_DIR } = require('../middleware/uploadMiddleware');
+const { UPLOAD_QR_DIR, UPLOAD_GUIDELINES_DIR } = require('../middleware/uploadMiddleware');
+const exportService = require('../services/exportService');
 
 /**
  * @desc    Fetch public event settings (domains, teamSize rules, etc.)
@@ -44,6 +46,17 @@ const getPublicSettings = asyncHandler(async (req, res) => {
     domains: settings.domains || [],
     rounds: settings.rounds || [],
     importantDates: settings.importantDates || [],
+    teamRules: settings.teamRules || [],
+    prizes: settings.prizes || [],
+    submissionInstructions: settings.submissionInstructions || {},
+    paymentRules: settings.paymentRules || [],
+    hasCustomGuidelines: !!settings.guidelinesPdfPath,
+    guidelinesMetadata: {
+      hasCustomGuidelines: !!settings.guidelinesPdfPath,
+      originalName: settings.guidelinesPdfOriginalName || null,
+      fileSize: settings.guidelinesPdfFileSize || null,
+      uploadedAt: settings.guidelinesPdfUploadedAt || null,
+    },
     round1Open: settings.round1Open,
     round1Deadline: settings.round1Deadline,
     round2Open: settings.round2Open,
@@ -339,6 +352,149 @@ const getRound3Fee = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * @desc    Upload official hackathon guidelines PDF
+ * @route   POST /api/settings/guidelines
+ * @access  Auth (Admin)
+ */
+const uploadGuidelinesPdf = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    return sendError(res, 'Guidelines PDF file is required.', null, 400);
+  }
+
+  const isValidPdf = await verifyPdfMagicBytes(req.file.path);
+  if (!isValidPdf) {
+    await fs.promises.unlink(req.file.path).catch(() => {});
+    return sendError(res, 'Invalid file format: File must be a valid PDF document with %PDF- header.', null, 400);
+  }
+
+  let settings = await HackathonSettings.findOne({ key: 'default' });
+  if (!settings) {
+    settings = await HackathonSettings.create({ key: 'default' });
+  }
+
+  const oldFilename = settings.guidelinesPdfPath;
+
+  settings.guidelinesPdfPath = req.file.filename;
+  settings.guidelinesPdfOriginalName = req.file.originalname;
+  settings.guidelinesPdfUploadedAt = new Date();
+  settings.guidelinesPdfFileSize = req.file.size;
+  await settings.save();
+
+  // Safely delete previous custom guidelines PDF
+  if (oldFilename && oldFilename !== req.file.filename) {
+    const oldPath = path.join(UPLOAD_GUIDELINES_DIR, oldFilename);
+    if (fs.existsSync(oldPath)) {
+      await fs.promises.unlink(oldPath).catch(() => {});
+    }
+  }
+
+  return sendSuccess(res, 'Guidelines PDF uploaded and activated successfully.', {
+    hasCustomGuidelines: true,
+    originalName: settings.guidelinesPdfOriginalName,
+    fileSize: settings.guidelinesPdfFileSize,
+    uploadedAt: settings.guidelinesPdfUploadedAt,
+  });
+});
+
+/**
+ * @desc    Revert custom guidelines PDF to dynamic auto-generated PDF
+ * @route   DELETE /api/settings/guidelines
+ * @access  Auth (Admin)
+ */
+const deleteCustomGuidelinesPdf = asyncHandler(async (req, res) => {
+  let settings = await HackathonSettings.findOne({ key: 'default' });
+  if (!settings) {
+    settings = await HackathonSettings.create({ key: 'default' });
+  }
+
+  if (settings.guidelinesPdfPath) {
+    const filePath = path.join(UPLOAD_GUIDELINES_DIR, settings.guidelinesPdfPath);
+    if (fs.existsSync(filePath)) {
+      await fs.promises.unlink(filePath).catch(() => {});
+    }
+  }
+
+  settings.guidelinesPdfPath = null;
+  settings.guidelinesPdfOriginalName = null;
+  settings.guidelinesPdfUploadedAt = null;
+  settings.guidelinesPdfFileSize = null;
+  await settings.save();
+
+  return sendSuccess(res, 'Custom guidelines removed. Reverted to dynamic auto-generated guidelines.', {
+    hasCustomGuidelines: false,
+  });
+});
+
+/**
+ * @desc    Download official hackathon guidelines PDF (Public)
+ *          Serves uploaded custom PDF if valid, or falls back to dynamic generator.
+ * @route   GET /api/settings/guidelines/download
+ * @access  Public
+ */
+const downloadGuidelinesPdf = asyncHandler(async (req, res) => {
+  const settings = await HackathonSettings.findOne({ key: 'default' });
+
+  // 1. If custom PDF is set, check disk presence and magic bytes
+  if (settings && settings.guidelinesPdfPath) {
+    try {
+      const resolvedPath = resolveContainedFilePath(UPLOAD_GUIDELINES_DIR, settings.guidelinesPdfPath);
+      await fs.promises.access(resolvedPath, fs.constants.R_OK);
+
+      const isValid = await verifyPdfMagicBytes(resolvedPath);
+      if (isValid) {
+        const downloadName = sanitizeDownloadFilename(
+          settings.guidelinesPdfOriginalName || 'INNOVATHON_2026_Guidelines.pdf',
+          'INNOVATHON_2026_Guidelines.pdf'
+        );
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${downloadName}"`);
+        const stream = fs.createReadStream(resolvedPath);
+        return stream.pipe(res);
+      }
+      console.warn('[Guidelines] Custom file corrupted or invalid magic bytes. Falling back to dynamic PDF.');
+    } catch (err) {
+      console.warn('[Guidelines] Custom file missing on disk. Falling back to dynamic PDF:', err?.message);
+    }
+  }
+
+  // 2. Fallback: generate dynamic Guidelines PDF from live settings
+  await exportService.generateDynamicGuidelinesPdf(res, settings || {});
+});
+
+/**
+ * @desc    Update submission instructions and payment rules
+ * @route   PUT /api/settings/guidelines/rules
+ * @access  Auth (Admin)
+ */
+const updateGuidelinesRules = asyncHandler(async (req, res) => {
+  const { submissionInstructions, paymentRules } = req.body;
+
+  let settings = await HackathonSettings.findOne({ key: 'default' });
+  if (!settings) {
+    settings = await HackathonSettings.create({ key: 'default' });
+  }
+
+  if (submissionInstructions && typeof submissionInstructions === 'object') {
+    settings.submissionInstructions = {
+      round1: submissionInstructions.round1 !== undefined ? String(submissionInstructions.round1).trim() : settings.submissionInstructions?.round1,
+      round2: submissionInstructions.round2 !== undefined ? String(submissionInstructions.round2).trim() : settings.submissionInstructions?.round2,
+      round3: submissionInstructions.round3 !== undefined ? String(submissionInstructions.round3).trim() : settings.submissionInstructions?.round3,
+    };
+  }
+
+  if (Array.isArray(paymentRules)) {
+    settings.paymentRules = paymentRules.map((r) => String(r).trim()).filter(Boolean);
+  }
+
+  await settings.save();
+
+  return sendSuccess(res, 'Guidelines rules updated successfully.', {
+    submissionInstructions: settings.submissionInstructions,
+    paymentRules: settings.paymentRules,
+  });
+});
+
 module.exports = {
   getPublicSettings,
   uploadPaymentQr,
@@ -349,4 +505,8 @@ module.exports = {
   getRound2Fee,
   updateRound3Fee,
   getRound3Fee,
+  uploadGuidelinesPdf,
+  deleteCustomGuidelinesPdf,
+  downloadGuidelinesPdf,
+  updateGuidelinesRules,
 };
