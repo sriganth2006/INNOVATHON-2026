@@ -43,7 +43,7 @@ export default function AboutPage() {
 
   const aboutText =
     settings?.aboutText ||
-    'INNOVATHON 2026 is a premier inter-college innovation hackathon organized by CraffixWeb Technologies in collaboration with the Department of Computer Science and Engineering at Srinivasa Ramanujan Institute of Technology (SRIT). The hackathon provides an elite platform for student developers to showcase their creative engineering, architectural acumen, and problem-solving prowess across critical computing domains.';
+    'INNOVATHON 2026 is a premier inter-college innovation hackathon organized by Craffix Web Technologies and hosted at Sri Ramakrishna Institute of Technology, Coimbatore. The hackathon provides an elite platform for student developers to showcase their creative engineering, architectural acumen, and problem-solving prowess across critical computing domains.';
 
   const objectives = settings?.aboutObjectives || [];
   const organizerDetails = settings?.organizerDetails || {};
@@ -113,21 +113,21 @@ export default function AboutPage() {
           </div>
 
           <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Industry &times; Academia Collaboration
+            Organizer &amp; Host Institution
           </h2>
 
           <p className="text-slate-300 text-base leading-relaxed">
             {organizerDetails.collaborationSummary ||
-              'INNOVATHON 2026 is co-engineered by CraffixWeb Technologies and Srinivasa Ramanujan Institute of Technology (SRIT). By pairing industry-standard code architectures and live mentoring with collegiate talent, we create a real launchpad for student-led innovation.'}
+              'INNOVATHON 2026 is organized by Craffix Web Technologies and hosted at Sri Ramakrishna Institute of Technology, Coimbatore. By pairing industry-standard code architectures and live mentoring with collegiate talent, we create a real launchpad for student-led innovation.'}
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 text-left max-w-xl mx-auto">
             <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5">
               <div className="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">
-                Academic Host
+                Host Institution
               </div>
               <div className="font-bold text-white text-base">
-                {organizerDetails.collegeName || 'SRIT, Anantapur'}
+                {organizerDetails.collegeName || 'Sri Ramakrishna Institute of Technology, Coimbatore'}
               </div>
               <div className="text-xs text-slate-400 mt-1">
                 {organizerDetails.department || 'Department of Computer Science and Engineering'}
@@ -136,10 +136,10 @@ export default function AboutPage() {
 
             <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-5">
               <div className="text-xs text-indigo-400 font-bold uppercase tracking-wider mb-1">
-                Industry Partner
+                Organizing Organization
               </div>
               <div className="font-bold text-white text-base">
-                {organizerDetails.partnerCompany || 'CraffixWeb Technologies'}
+                {organizerDetails.partnerCompany || 'Craffix Web Technologies'}
               </div>
               <div className="text-xs text-slate-400 mt-1">
                 Full-Stack Architecture &amp; Production Mentorship

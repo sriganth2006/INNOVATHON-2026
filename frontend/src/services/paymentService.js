@@ -31,6 +31,11 @@ const paymentService = {
     return res.data;
   },
 
+  getTeamPaymentHistory: async (teamId) => {
+    const res = await api.get(`/payments/history/${teamId}`);
+    return res.data;
+  },
+
   verifyPayment: async (paymentId) => {
     const res = await api.patch(`/payments/${paymentId}/verify`);
     return res.data;
@@ -53,6 +58,19 @@ const paymentService = {
   },
 
   evaluateRound3: async (teams) => {
+    const formattedTeams = Array.isArray(teams) ? teams : (teams.teams || []);
+    const res = await api.post('/admin/rounds/round3/evaluate', { teams: formattedTeams });
+    return res.data;
+  },
+
+  manageRound3Finalists: async (data) => {
+    const teams = Array.isArray(data)
+      ? data
+      : (data.teams || (data.results ? data.results.map((r) => ({
+          teamId: r.teamId,
+          action: r.award ? 'award' : (r.isFinalist ? 'finalist' : 'finalist'),
+          award: r.award,
+        })) : []));
     const res = await api.post('/admin/rounds/round3/evaluate', { teams });
     return res.data;
   },

@@ -1299,7 +1299,7 @@ async function runTests() {
       // Admin configures venue
       const venuePayload = {
         name: 'CSE Innovation Lab & Central Auditorium',
-        address: 'Srinivasa Ramanujan Institute of Technology, Anantapur, AP - 515701',
+        address: 'Sri Ramakrishna Institute of Technology, Coimbatore, TN - 641022',
         reportingTime: '08:30 AM IST',
         date: new Date(Date.now() + 86400000 * 7).toISOString(),
         instructions: 'Bring your student ID cards, development laptops, and extension cords for the 24-hr event.',

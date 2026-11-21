@@ -12,7 +12,7 @@ export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   const contactInfo = settings?.contactInfo || {};
-  const organizer = settings?.organizer || 'CraffixWeb Technologies in association with SRIT CSE';
+  const organizer = settings?.organizer || 'Craffix Web Technologies';
 
   return (
     <footer className="bg-slate-950 text-slate-400 border-t border-slate-800/80">
@@ -32,7 +32,7 @@ export default function Footer() {
               {settings?.tagline || 'Innovate. Build. Transform.'} An inter-college premier hackathon bridging academia and industry to nurture breakthrough technological innovations.
             </p>
             <div className="pt-2 text-xs text-slate-500 border-t border-slate-900">
-              Joint Initiative by <strong className="text-slate-300">{organizer}</strong>
+              Organized by <strong className="text-slate-300">{organizer}</strong>
             </div>
           </div>
 
@@ -122,7 +122,7 @@ export default function Footer() {
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-indigo-400 mt-0.5 shrink-0" />
-                <span>{contactInfo.address || 'SRIT Campus, Anantapur, Andhra Pradesh, India'}</span>
+                <span>{contactInfo.address || 'Sri Ramakrishna Institute of Technology, Coimbatore, Tamil Nadu, India'}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-indigo-400 shrink-0" />
@@ -154,7 +154,7 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="mt-12 pt-8 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
           <p>
-            &copy; {currentYear} INNOVATHON 2026. All rights reserved. Developed with CraffixWeb Technologies &amp; SRIT CSE.
+            &copy; {currentYear} INNOVATHON 2026. All rights reserved. Organized by Craffix Web Technologies.
           </p>
           <div className="flex items-center space-x-6">
             <Link to="/guidelines" className="hover:text-slate-400 transition">

@@ -39,10 +39,10 @@ const submissionSchema = new mongoose.Schema(
       required: true,
     },
 
-    /** Round number (1 or 2) */
+    /** Round number (1, 2, or 3) */
     round: {
       type: Number,
-      enum: [1, 2],
+      enum: [1, 2, 3],
       required: true,
     },
 

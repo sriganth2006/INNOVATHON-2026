@@ -29,7 +29,24 @@ const {
   UPLOAD_DIR,
   UPLOAD_ROUND1_DIR,
   UPLOAD_ROUND2_DIR,
+  UPLOAD_ROUND3_DIR,
 } = require('../middleware/uploadMiddleware');
+
+/**
+ * Helper to look up authoritative team for student (by User.team, leader, members, or embedded email)
+ */
+async function findTeamForStudent(user) {
+  if (user.team) {
+    const t = await Team.findById(user.team);
+    if (t) return t;
+  }
+  let t = await Team.findOne({ $or: [{ leader: user._id }, { members: user._id }] });
+  if (t) return t;
+  if (user.email) {
+    t = await Team.findOne({ 'teamMembers.email': user.email.toLowerCase() });
+  }
+  return t;
+}
 
 /**
  * Helper to check Round 1 admin toggle and deadline timestamp
@@ -108,7 +125,7 @@ const submitRound1 = asyncHandler(async (req, res) => {
   }
 
   // 3. Authoritative team lookup
-  const team = await Team.findOne({ members: user._id });
+  const team = await findTeamForStudent(user);
   if (!team) {
     if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
     return sendError(res, 'You are not registered with any hackathon team.', null, 400);
@@ -185,34 +202,63 @@ const submitRound1 = asyncHandler(async (req, res) => {
         throw new Error('Team record not found.');
       }
 
-      // Check dynamic minimum team size
-      const minRequired = deadlineStatus.settings?.teamSize?.min || 4;
-      if (freshTeam.members.length < minRequired) {
-        const err = new Error(`Team must have at least ${minRequired} members to submit (currently has ${freshTeam.members.length}).`);
+      // Recheck deadline and round1Open inside transaction using server time
+      const txSettings = await HackathonSettings.findOne({ key: 'default' }).session(session);
+      if (txSettings && txSettings.round1Open === false) {
+        const err = new Error('Round 1 submissions are currently closed by the administrator.');
         err.statusCode = 400;
         throw err;
       }
-
-      // Check assigned mentor existence
-      if (!freshTeam.mentor) {
-        const err = new Error('Team must have an assigned faculty mentor before submission.');
-        err.statusCode = 400;
-        throw err;
-      }
-
-      // Concurrency-safe mentor write lock & active status check
-      const lockedMentor = await Mentor.findOneAndUpdate(
-        { _id: freshTeam.mentor, isActive: true },
-        { $inc: { eligibilityLockVersion: 1 } },
-        { session, returnDocument: 'after' }
-      );
-
-      if (!lockedMentor) {
+      if (txSettings?.round1Deadline && Date.now() > new Date(txSettings.round1Deadline).getTime()) {
         const err = new Error(
-          'The assigned faculty mentor is inactive or does not exist. Please have the administrator reassign an active mentor.'
+          `Round 1 submission deadline has passed (${new Date(txSettings.round1Deadline).toLocaleString('en-IN')}).`
         );
         err.statusCode = 400;
         throw err;
+      }
+
+      // Check dynamic minimum team size (Leader [1] + teamMembers.length or legacy members)
+      let totalMemberCount = 1;
+      if (Array.isArray(freshTeam.teamMembers) && freshTeam.teamMembers.length > 0) {
+        totalMemberCount = 1 + freshTeam.teamMembers.length;
+      } else if (Array.isArray(freshTeam.members) && freshTeam.members.length > 0) {
+        const leaderIdStr = freshTeam.leader ? freshTeam.leader.toString() : '';
+        const distinct = new Set(freshTeam.members.map((m) => (m._id || m).toString()));
+        if (leaderIdStr) distinct.add(leaderIdStr);
+        totalMemberCount = distinct.size;
+      }
+
+      const minRequired = txSettings?.teamSize?.min || deadlineStatus.settings?.teamSize?.min || 4;
+      if (totalMemberCount < minRequired) {
+        const err = new Error(
+          `Team must have at least ${minRequired} members to submit (currently has ${totalMemberCount}).`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+
+      // Check mentor validation (direct mentor details or assigned Mentor document)
+      const hasMentor = !!((freshTeam.mentorName && freshTeam.mentorName.trim()) || freshTeam.mentor);
+      if (!hasMentor) {
+        const err = new Error('Team must have faculty mentor details registered before submission.');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      if (freshTeam.mentor) {
+        const lockedMentor = await Mentor.findOneAndUpdate(
+          { _id: freshTeam.mentor, isActive: true },
+          { $inc: { eligibilityLockVersion: 1 } },
+          { session, returnDocument: 'after' }
+        );
+
+        if (!lockedMentor) {
+          const err = new Error(
+            'The assigned faculty mentor is inactive or does not exist. Please have the administrator reassign an active mentor.'
+          );
+          err.statusCode = 400;
+          throw err;
+        }
       }
 
       // Construct file descriptor if PDF uploaded
@@ -307,7 +353,7 @@ const editRound1 = asyncHandler(async (req, res) => {
   }
 
   // 3. Authoritative team lookup
-  const team = await Team.findOne({ members: user._id });
+  const team = await findTeamForStudent(user);
   if (!team) {
     if (req.file) await fs.promises.unlink(req.file.path).catch(() => {});
     return sendError(res, 'You are not registered with any hackathon team.', null, 400);
@@ -381,17 +427,41 @@ const editRound1 = asyncHandler(async (req, res) => {
         throw new Error('Team record not found.');
       }
 
-      // Re-verify mentor is active
-      const lockedMentor = await Mentor.findOneAndUpdate(
-        { _id: freshTeam.mentor, isActive: true },
-        { $inc: { eligibilityLockVersion: 1 } },
-        { session, returnDocument: 'after' }
-      );
-
-      if (!lockedMentor) {
-        const err = new Error('The assigned faculty mentor is inactive or does not exist.');
+      // Recheck deadline and round1Open inside transaction using server time
+      const txSettings = await HackathonSettings.findOne({ key: 'default' }).session(session);
+      if (txSettings && txSettings.round1Open === false) {
+        const err = new Error('Round 1 submissions are currently closed by the administrator.');
         err.statusCode = 400;
         throw err;
+      }
+      if (txSettings?.round1Deadline && Date.now() > new Date(txSettings.round1Deadline).getTime()) {
+        const err = new Error(
+          `Round 1 submission deadline has passed (${new Date(txSettings.round1Deadline).toLocaleString('en-IN')}).`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+
+      // Re-verify mentor existence and status
+      const hasMentor = !!((freshTeam.mentorName && freshTeam.mentorName.trim()) || freshTeam.mentor);
+      if (!hasMentor) {
+        const err = new Error('Team must have faculty mentor details registered before submission.');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      if (freshTeam.mentor) {
+        const lockedMentor = await Mentor.findOneAndUpdate(
+          { _id: freshTeam.mentor, isActive: true },
+          { $inc: { eligibilityLockVersion: 1 } },
+          { session, returnDocument: 'after' }
+        );
+
+        if (!lockedMentor) {
+          const err = new Error('The assigned faculty mentor is inactive or does not exist.');
+          err.statusCode = 400;
+          throw err;
+        }
       }
 
       // Determine files array
@@ -463,7 +533,7 @@ const getMyTeamSubmission = asyncHandler(async (req, res) => {
   const user = req.user;
 
   // Authoritative team lookup
-  const team = await Team.findOne({ members: user._id });
+  const team = await findTeamForStudent(user);
   if (!team) {
     return sendError(res, 'You are not registered with any hackathon team.', null, 400);
   }
@@ -499,31 +569,46 @@ const streamDocumentFile = asyncHandler(async (req, res) => {
     return sendError(res, 'No uploaded document file associated with this submission.', null, 404);
   }
 
-  const file = submission.files[0];
+  const fileIndex = Math.max(0, parseInt(req.query.fileIndex, 10) || 0);
+  const file = submission.files[fileIndex] || submission.files[0];
   const team = await Team.findById(submission.team);
   if (!team) {
     return sendError(res, 'Associated team not found.', null, 404);
   }
 
   // Authorization checks
-  const isAdmin = req.userRole === 'admin';
-  const isTeamMember =
-    req.userRole === 'student' &&
+  const isAdmin = req.user?.role === 'admin' || req.userRole === 'admin';
+  const isLeader = team.leader?.toString() === req.user?._id?.toString();
+  const isInLegacyMembers =
     Array.isArray(team.members) &&
-    team.members.some((m) => m.toString() === req.user._id.toString());
+    team.members.some((m) => (m._id || m).toString() === req.user?._id?.toString());
+  const isInTeamMembers =
+    Array.isArray(team.teamMembers) &&
+    team.teamMembers.some(
+      (m) => m.email && req.user?.email && m.email.toLowerCase() === req.user.email.toLowerCase()
+    );
+  const isTeamMember =
+    (req.user?.role === 'student' || req.userRole === 'student') &&
+    (isLeader || isInLegacyMembers || isInTeamMembers);
 
   const mentorRef = team.mentor?._id || team.mentor;
+  const isAssignedMentorRef =
+    mentorRef != null && mentorRef.toString() === req.user?._id?.toString();
+  const isAssignedMentorEmail = !!(
+    team.mentorEmail &&
+    req.user?.email &&
+    team.mentorEmail.toLowerCase() === req.user.email.toLowerCase()
+  );
   const isAssignedMentor =
-    req.userRole === 'mentor' &&
-    mentorRef != null &&
-    mentorRef.toString() === req.user._id.toString();
+    (req.user?.role === 'mentor' || req.userRole === 'mentor') &&
+    (isAssignedMentorRef || isAssignedMentorEmail);
 
   if (!isAdmin && !isTeamMember && !isAssignedMentor) {
     return sendError(res, 'Access denied: you are not authorized to view this document.', null, 403);
   }
 
   // Resolve and verify filesystem containment based on round
-  const baseDir = submission.round === 2 ? UPLOAD_ROUND2_DIR : UPLOAD_ROUND1_DIR;
+  const baseDir = submission.round === 3 ? UPLOAD_ROUND3_DIR : (submission.round === 2 ? UPLOAD_ROUND2_DIR : UPLOAD_ROUND1_DIR);
   let resolvedPath;
   try {
     resolvedPath = resolveContainedFilePath(baseDir, file.storedName);

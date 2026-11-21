@@ -13,16 +13,30 @@ const createTeamValidator = [
     .withMessage('Team name is required')
     .isLength({ min: 3, max: 50 })
     .withMessage('Team name must be between 3 and 50 characters'),
-  body('mentorId')
-    .trim()
-    .notEmpty()
-    .withMessage('Mentor ID is required')
-    .matches(/^MEN-\d{4}-\d{3,}$/)
-    .withMessage('Invalid Mentor ID format (expected MEN-2026-XXX)'),
   body('domain')
     .trim()
     .notEmpty()
     .withMessage('Hackathon domain selection is required'),
+  body('mentorName')
+    .optional({ checkFalsy: true })
+    .trim()
+    .isLength({ min: 2, max: 100 })
+    .withMessage('Mentor name must be between 2 and 100 characters'),
+  body('mentorEmail')
+    .optional({ checkFalsy: true })
+    .trim()
+    .isEmail()
+    .withMessage('Please provide a valid mentor email address'),
+  body('mentorPhone')
+    .optional({ checkFalsy: true })
+    .trim(),
+  body('mentorDepartment')
+    .optional({ checkFalsy: true })
+    .trim(),
+  body('members')
+    .optional()
+    .isArray()
+    .withMessage('Members must be an array of member details'),
 ];
 
 const joinTeamValidator = [

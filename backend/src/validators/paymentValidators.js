@@ -133,11 +133,13 @@ const round2SubmissionValidator = [
 
 const round3VenueValidator = [
   body('name')
-    .trim()
-    .notEmpty()
-    .withMessage('Venue name is required')
-    .isLength({ min: 3, max: 150 })
-    .withMessage('Venue name must be between 3 and 150 characters'),
+    .custom((val, { req }) => {
+      const v = (val || req.body.venue || '').trim();
+      if (!v || v.length < 3 || v.length > 150) {
+        throw new Error('Venue name must be between 3 and 150 characters');
+      }
+      return true;
+    }),
   body('address')
     .trim()
     .notEmpty()
@@ -149,16 +151,15 @@ const round3VenueValidator = [
     .notEmpty()
     .withMessage('Reporting time is required (e.g. 08:30 AM IST)'),
   body('date')
-    .notEmpty()
-    .withMessage('Event date is required')
+    .optional({ nullable: true })
     .isISO8601()
     .withMessage('Event date must be a valid ISO 8601 date'),
   body('instructions')
     .trim()
     .notEmpty()
     .withMessage('24-hour hackathon instructions are required')
-    .isLength({ min: 20, max: 5000 })
-    .withMessage('Instructions must be between 20 and 5,000 characters'),
+    .isLength({ min: 10, max: 5000 })
+    .withMessage('Instructions must be between 10 and 5,000 characters'),
 ];
 
 module.exports = {

@@ -1,7 +1,7 @@
 # INNOVATHON 2026 — Master Implementation Plan
 
 **Project:** INNOVATHON 2026 (Inter-College Hackathon Management Platform)  
-**Client / Organizers:** CraffixWeb Technologies (in association with SRIT CSE)  
+**Client / Organizers:** Craffix Web Technologies | Host: Sri Ramakrishna Institute of Technology, Coimbatore  
 **Reference Documents:** `PROJECT_SPEC.md`, `AGENTS.md`  
 **Status:** Planning Complete — Awaiting Approval Before Phase 1
 
@@ -767,7 +767,7 @@ Implement CSV (`json2csv`) and branded PDF (`PDFKit`) export capabilities for ev
 #### 2. Features to Implement
 - **Universal Export Service (`services/exportService.js`):**
   - `generateCsv(rows, fields)`: converts flattened records to RFC-4180 CSV with UTF-8 BOM for clean Excel opening and formula-injection sanitization (prefixing cells starting with `=`, `+`, `-`, `@`).
-  - `generatePdf(title, subtitle, columns, rows)`: generates clean, branded multi-page PDFKit reports (INNOVATHON 2026 header, CraffixWeb Technologies / SRIT CSE subtitle, generation timestamp, active filter summary, alternating row shading, page numbers).
+  - `generatePdf(title, subtitle, columns, rows)`: generates clean, branded multi-page PDFKit reports (INNOVATHON 2026 header, Craffix Web Technologies organizer attribution, Sri Ramakrishna Institute of Technology, Coimbatore host institution subtitle, generation timestamp, active filter summary, alternating row shading, page numbers).
 - **Every Admin List Exportable (CSV & PDF):**
   1. Students (`students`)
   2. Teams (`teams`)
@@ -839,7 +839,7 @@ Deliver the complete, polished, responsive, and accessible public website (Home,
   - Footer: Logo, About summary, Contact details, Social links — all loaded from `HackathonSettings`.
 - **Home Page (100% Settings-Driven):**
   - Hero Banner: Event name, logo, tagline, primary `Apply Now` CTA, secondary `Download Guidelines PDF` button.
-  - About Section (CraffixWeb Technologies & SRIT CSE collaboration).
+  - About Section (Craffix Web Technologies organizer profile & Sri Ramakrishna Institute of Technology, Coimbatore host institution).
   - Four Domains cards.
   - Three Rounds roadmap (highlighting Round 1 Free, Round 2 Shortlisted + Payment, Round 3 24-Hour Offline Finals).
   - Important Dates timeline.
@@ -1077,7 +1077,7 @@ The following items are unspecified or slightly ambiguous in `PROJECT_SPEC.md`. 
 
 | # | Ambiguity / Missing Detail | Proposed Default Assumption |
 | :-: | :--- | :--- |
-| 1 | **Exact names of the 4 domains, dates, prizes, team rules, and contact/map details** are not listed in the spec. | Seed sensible INNOVATHON 2026 defaults (e.g., *AI & Data Science*, *Web & Cloud Systems*, *Cybersecurity & FinTech*, *Smart Campus & Sustainability*) plus placeholder dates, prizes, rules, and CraffixWeb/SRIT contact details in `HackathonSettings` so Admin can edit them anytime. |
+| 1 | **Exact names of the 4 domains, dates, prizes, team rules, and contact/map details** are not listed in the spec. | Seed sensible INNOVATHON 2026 defaults plus placeholder dates, prizes, rules, and Craffix Web Technologies / Sri Ramakrishna Institute of Technology, Coimbatore contact details in `HackathonSettings` so Admin can edit them anytime. |
 | 2 | **Team ID format & invite link format** are not explicitly formatted (Mentor ID has `MEN-2026-001`). | Use sequential `INN-2026-001` for `teamId` and a random URL-safe `inviteCode` (e.g. 10-char token) for shareable links (`/join/:inviteCode`), supporting lookup by either `teamId` or `inviteCode`. |
 | 3 | **Who can submit Round 1 / Round 2?** Spec explicitly assigns payment submission and join requests to Team Leader, but doesn't specify if members can submit rounds. | **Team Leader only** creates/updates Round 1 & Round 2 submissions and submits payment proof; **all team members** can view submissions, payment status, mentor feedback, and results. |
 | 4 | **When are team edits and submissions locked?** Spec states "Leader can remove members before final submission." | Member removal and adding new members lock once Round 1 is submitted (`team.isLocked = true`). Round 1 submission remains editable by Leader until Admin evaluates/shortlists Round 1; Round 2 remains editable until Admin evaluates Round 2. |

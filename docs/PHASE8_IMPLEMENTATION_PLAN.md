@@ -21,7 +21,7 @@ Phase 8 provides:
    - UTF-8 BOM encoding (`\ufeff`) for seamless display of Indian names and non-ASCII characters in Microsoft Excel.
    - Unlimited cursor streaming: CSV exports stream directly to the response socket with constant $O(1)$ memory without silent record truncation.
 2. **Administrative PDF Reports (Branded Vector Layouts via PDFKit with Managed Memory & Record Limits)**:
-   - Professional PDF reports featuring the INNOVATHON 2026 event header, organizer accreditation ("CraffixWeb Technologies in association with SRIT CSE"), timestamped audit stamps, applied filter criteria summaries, clean tabular layouts with alternating row fills, and dynamic multi-page numbering (`Page X of Y`).
+   - Professional PDF reports featuring the INNOVATHON 2026 event header, organizer accreditation ("Craffix Web Technologies"), timestamped audit stamps, applied filter criteria summaries, clean tabular layouts with alternating row fills, and dynamic multi-page numbering (`Page X of Y`).
    - Managed memory architecture: clarifies that PDFKit `bufferPages: true` buffers page streams in Node.js heap memory to backfill total page counts across earlier pages before writing cross-references, meaning memory usage scales linearly $O(P)$ with total page count. Does not claim constant memory for PDF generation.
    - Configurable export safety ceiling: enforces a configurable record limit (`MAX_PDF_RECORDS = parseInt(process.env.MAX_PDF_RECORDS, 10) || 1000`). If a PDF export request matches more records than the ceiling, it returns a clean `400 Bad Request` informing the admin to refine filters or export as CSV.
    - Specialized executive summaries:
@@ -170,7 +170,7 @@ To resolve this conflict cleanly without compromising security:
 | :--- | :---: | :---: | :--- |
 | `eventName` | **YES** (default: 'INNOVATHON 2026') | **YES** | Header title in PDF |
 | `tagline` | **YES** (default: 'Innovate. Build. Transform.') | **YES** | Header subtitle |
-| `organizer` | **YES** (CraffixWeb Tech + SRIT CSE) | **YES** | Organizer attribution |
+| `organizer` | **YES** (Craffix Web Technologies) | **YES** | Organizer attribution |
 | `aboutText` | **YES** (String) | **YES** | About section in booklet (fallback if empty) |
 | `teamSize.min` & `teamSize.max` | **YES** (default: 4, 5) | **YES** | Team participation rules section |
 | `domains` (`[{ name, description, icon }]`) | **YES** | **YES** | Domains directory table in booklet |
@@ -205,7 +205,7 @@ submissionInstructions: {
   },
   round3: {
     type: String,
-    default: '24-hour on-campus development sprint at SRIT. Bring college ID cards and personal development hardware.',
+    default: '24-hour on-campus development sprint at Sri Ramakrishna Institute of Technology, Coimbatore. Bring college ID cards and personal development hardware.',
   },
 },
 
@@ -231,7 +231,7 @@ guidelinesPdfFileSize: { type: Number },
 ### 3.3 Safe Fallbacks (No Invented Placeholders)
 When generating the dynamic Guidelines PDF:
 - If `aboutText` is empty, fallback to: `"INNOVATHON 2026 is an inter-college technical hackathon fostering student innovation."`
-- If `round3Venue.name` is not configured, fallback to: `"SRIT Campus / To be announced in student dashboard"`.
+- If `round3Venue.name` is not configured, fallback to: `"Sri Ramakrishna Institute of Technology, Coimbatore / To be announced in student dashboard"`.
 - If `contactInfo.email` is not configured, fallback to: `"support@innovathon2026.com"`.
 - Never invent fictitious corporate sponsors, fake prize amounts, or false certificate promises.
 

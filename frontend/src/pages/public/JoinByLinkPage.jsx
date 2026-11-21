@@ -97,7 +97,7 @@ export default function JoinByLinkPage() {
           INNOVATHON <span className="text-indigo-500">2026</span>
         </h1>
         <p className="mt-2 text-sm text-slate-400 max-w-md mx-auto">
-          CraffixWeb Technologies & SRIT CSE Hackathon Portal
+          INNOVATHON 2026 Hackathon Portal | Craffix Web Technologies
         </p>
       </div>
 
@@ -251,7 +251,7 @@ export default function JoinByLinkPage() {
       </div>
 
       <p className="mt-8 text-xs text-slate-500">
-        &copy; 2026 INNOVATHON. Powered by CraffixWeb Technologies & SRIT CSE.
+        &copy; 2026 INNOVATHON. Organized by Craffix Web Technologies.
       </p>
     </div>
   );

@@ -24,7 +24,16 @@ const { runInTransaction } = require('../utils/transactionHelper');
  * @access  Auth (Student)
  */
 const createTeam = asyncHandler(async (req, res) => {
-  const { teamName, mentorId, domain } = req.body;
+  const {
+    teamName,
+    domain,
+    mentorName,
+    mentorEmail,
+    mentorPhone,
+    mentorDepartment,
+    members = [],
+    mentorId,
+  } = req.body;
   const user = req.user;
 
   // 1. Authoritative membership check
@@ -71,20 +80,55 @@ const createTeam = asyncHandler(async (req, res) => {
     );
   }
 
-  // 5. Active mentor lookup
-  const mentor = await Mentor.findOne({
-    mentorId: mentorId.trim().toUpperCase(),
-    isActive: true,
-  });
-  if (!mentor) {
-    return sendError(res, 'No active mentor found with this Mentor ID.', null, 404);
+  // 5. Team size limit validation
+  const maxTeamLimit = settings?.teamSize?.max || 5;
+  const totalTeamSize = 1 + (Array.isArray(members) ? members.length : 0);
+  if (totalTeamSize > maxTeamLimit) {
+    return sendError(
+      res,
+      `Team exceeds maximum allowed size of ${maxTeamLimit} members (Leader + ${maxTeamLimit - 1} members).`,
+      null,
+      400
+    );
   }
 
-  // 6. Generate sequential Team ID & 8-character invite code
+  // 6. Mentor resolution (direct fields or legacy mentorId lookup)
+  let resolvedMentor = null;
+  let finalMentorName = (mentorName || '').trim();
+  let finalMentorEmail = (mentorEmail || '').trim().toLowerCase();
+  let finalMentorPhone = (mentorPhone || '').trim();
+  let finalMentorDepartment = (mentorDepartment || '').trim();
+
+  if (mentorId && !finalMentorName) {
+    const legacyMentor = await Mentor.findOne({
+      mentorId: mentorId.trim().toUpperCase(),
+      isActive: true,
+    });
+    if (legacyMentor) {
+      resolvedMentor = legacyMentor._id;
+      finalMentorName = legacyMentor.fullName;
+      finalMentorEmail = legacyMentor.email;
+      finalMentorPhone = legacyMentor.mobile;
+      finalMentorDepartment = legacyMentor.department;
+    }
+  }
+
+  // Sanitize team members array
+  const formattedTeamMembers = Array.isArray(members)
+    ? members.map((m) => ({
+        fullName: (m.fullName || '').trim(),
+        email: (m.email || '').trim().toLowerCase(),
+        phone: (m.phone || m.mobile || '').trim(),
+        department: (m.department || '').trim(),
+        year: m.year ? parseInt(m.year, 10) : undefined,
+      }))
+    : [];
+
+  // 7. Generate sequential Team ID & 8-character invite code
   const teamId = await generateTeamId();
   const inviteCode = crypto.randomBytes(4).toString('hex').toUpperCase();
 
-  // 7. Transactional team creation & User.team assignment
+  // 8. Transactional team creation & User.team assignment
   const newTeam = await runInTransaction(async (session) => {
     const [createdTeam] = await Team.create(
       [
@@ -95,7 +139,12 @@ const createTeam = asyncHandler(async (req, res) => {
           inviteCode,
           leader: user._id,
           members: [user._id],
-          mentor: mentor._id,
+          teamMembers: formattedTeamMembers,
+          mentor: resolvedMentor,
+          mentorName: finalMentorName,
+          mentorEmail: finalMentorEmail,
+          mentorPhone: finalMentorPhone,
+          mentorDepartment: finalMentorDepartment,
           domain: domain.trim(),
           college: user.college || '',
           currentRound: 1,
@@ -108,7 +157,7 @@ const createTeam = asyncHandler(async (req, res) => {
     // Atomically set User.team
     await User.findByIdAndUpdate(user._id, { team: createdTeam._id }, { session });
 
-    // Cancel any outgoing join requests this student sent before creating their team
+    // Cancel any outgoing join requests
     await JoinRequest.updateMany(
       { student: user._id, status: 'Pending' },
       { status: 'Cancelled' },
@@ -184,13 +233,17 @@ const getMyTeam = asyncHandler(async (req, res) => {
     max: settings?.teamSize?.max || 5,
   };
 
-  const isReady = team.members.length >= teamSize.min;
+  const totalMemberCount = (team.teamMembers && team.teamMembers.length > 0)
+    ? 1 + team.teamMembers.length
+    : (team.members ? team.members.length : 1);
+  const isReady = totalMemberCount >= teamSize.min;
 
   return sendSuccess(res, 'Team details retrieved.', {
     hasTeam: true,
     isLeader,
     team: {
       ...team.toObject(),
+      totalMemberCount,
       isReady,
     },
     isReady,

@@ -1,6 +1,6 @@
 # INNOVATHON 2026
 
-Inter-College Hackathon Management Platform for CraffixWeb Technologies (in association with SRIT CSE).
+Inter-College Hackathon Management Platform organized by Craffix Web Technologies | Host Institution: Sri Ramakrishna Institute of Technology, Coimbatore.
 
 ## Architecture & Technology Stack
 - **Backend:** Node.js + Express (v4.x) REST API following MVC architecture

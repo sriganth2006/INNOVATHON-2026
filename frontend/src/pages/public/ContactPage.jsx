@@ -114,7 +114,7 @@ export default function ContactPage() {
                 <div>
                   <div className="font-semibold text-white">Campus Location</div>
                   <div className="text-slate-400 text-xs mt-0.5 leading-relaxed">
-                    {contactInfo.address || 'SRIT Campus, Rotarypuram, Anantapur, Andhra Pradesh, India - 515701'}
+                    {contactInfo.address || 'Sri Ramakrishna Institute of Technology, Vattamalaipalayam, NGGO Colony Post, Coimbatore, Tamil Nadu - 641022'}
                   </div>
                 </div>
               </div>
@@ -205,7 +205,7 @@ export default function ContactPage() {
           {mapEmbedUrl && (
             <div className="bg-slate-800/40 border border-slate-800 rounded-2xl p-3 overflow-hidden shadow-sm">
               <iframe
-                title="SRIT Hackathon Venue Map"
+                title="Sri Ramakrishna Institute of Technology Venue Map"
                 src={mapEmbedUrl}
                 width="100%"
                 height="220"

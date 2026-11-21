@@ -378,7 +378,7 @@ async function runTests() {
       `/api/contact/${resilientDb._id}`,
       {
         status: 'Replied',
-        adminNotes: 'Response sent via email by CraffixWeb team.',
+        adminNotes: 'Response sent via email by Craffix Web team.',
       },
       adminToken
     );
@@ -515,8 +515,8 @@ async function runTests() {
       'Public eventName strictly matches "INNOVATHON 2026"'
     );
     assert(
-      publicVerifyRes.body.data.organizer.includes('SRIT') && publicVerifyRes.body.data.organizer.includes('CraffixWeb'),
-      'Public organizer matches SRIT CSE and CraffixWeb partnership'
+      publicVerifyRes.body.data.organizer.includes('Craffix Web Technologies'),
+      'Public organizer matches Craffix Web Technologies'
     );
 
     // ── Cleanup ──────────────────────────────────────────────────────────────

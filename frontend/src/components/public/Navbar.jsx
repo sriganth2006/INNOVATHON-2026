@@ -43,7 +43,7 @@ export default function Navbar() {
                 INNOVATHON <span className="text-indigo-500">2026</span>
               </div>
               <div className="text-[10px] text-slate-400 font-medium tracking-wider uppercase mt-1">
-                CraffixWeb &times; SRIT CSE
+                Craffix Web Technologies
               </div>
             </div>
           </Link>

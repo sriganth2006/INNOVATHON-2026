@@ -46,8 +46,17 @@ export const submissionService = {
     return res.data;
   },
 
-  downloadDocument: async (submissionId) => {
+  downloadDocument: async (submissionId, fileIndex = 0) => {
     const res = await api.get(`/submissions/${submissionId}/document`, {
+      params: { fileIndex },
+      responseType: 'blob',
+    });
+    return res;
+  },
+
+  downloadAllSubmissionsArchive: async (round = 1) => {
+    const res = await api.get('/admin/submissions/download-all', {
+      params: { round },
       responseType: 'blob',
     });
     return res;
@@ -73,6 +82,11 @@ export const submissionService = {
 
   // Admin submission operations
   getAdminSubmissions: async (params) => {
+    const res = await api.get('/admin/submissions', { params });
+    return res.data;
+  },
+
+  getAllSubmissions: async (params) => {
     const res = await api.get('/admin/submissions', { params });
     return res.data;
   },

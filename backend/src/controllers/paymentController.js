@@ -302,11 +302,43 @@ const rejectPayment = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * @desc    Get complete payment history for a team (including rejected attempts)
+ * @route   GET /api/payments/history/:teamId
+ * @access  Auth (Admin)
+ */
+const getTeamPaymentHistory = asyncHandler(async (req, res) => {
+  const { teamId } = req.params;
+  const mongoose = require('mongoose');
+  const team = await Team.findOne({
+    $or: [
+      { _id: mongoose.isValidObjectId(teamId) ? teamId : null },
+      { teamId: (teamId || '').trim().toUpperCase() },
+    ],
+  }).select('teamId teamName paymentStatus round3PaymentStatus paymentAmount round3PaymentAmount currentRound');
+
+  if (!team) {
+    return sendError(res, 'Team not found.', null, 404);
+  }
+
+  const payments = await Payment.find({ team: team._id })
+    .populate('submittedBy', 'fullName email mobile')
+    .populate('verifiedBy', 'fullName email')
+    .sort({ createdAt: -1 });
+
+  return sendSuccess(res, 'Team payment history retrieved.', {
+    team,
+    totalAttempts: payments.length,
+    payments,
+  });
+});
+
 module.exports = {
   getMyTeamPayment,
   submitPaymentProof,
   streamPaymentScreenshot,
   listPayments,
+  getTeamPaymentHistory,
   verifyPayment,
   rejectPayment,
 };

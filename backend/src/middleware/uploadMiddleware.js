@@ -17,11 +17,12 @@ const { sendError } = require('../utils/apiResponse');
 // ── Destination Directories ───────────────────────────────────────────────────
 const UPLOAD_ROUND1_DIR = path.resolve(__dirname, '../../uploads/submissions/round1');
 const UPLOAD_ROUND2_DIR = path.resolve(__dirname, '../../uploads/submissions/round2');
+const UPLOAD_ROUND3_DIR = path.resolve(__dirname, '../../uploads/submissions/round3');
 const UPLOAD_QR_DIR = path.resolve(__dirname, '../../uploads/settings/qr');
 const UPLOAD_PAYMENT_DIR = path.resolve(__dirname, '../../uploads/payments');
 const UPLOAD_GUIDELINES_DIR = path.resolve(__dirname, '../../uploads/guidelines');
 
-const directories = [UPLOAD_ROUND1_DIR, UPLOAD_ROUND2_DIR, UPLOAD_QR_DIR, UPLOAD_PAYMENT_DIR, UPLOAD_GUIDELINES_DIR];
+const directories = [UPLOAD_ROUND1_DIR, UPLOAD_ROUND2_DIR, UPLOAD_ROUND3_DIR, UPLOAD_QR_DIR, UPLOAD_PAYMENT_DIR, UPLOAD_GUIDELINES_DIR];
 for (const dir of directories) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -229,6 +230,7 @@ module.exports = {
   UPLOAD_DIR: UPLOAD_ROUND1_DIR,
   UPLOAD_ROUND1_DIR,
   UPLOAD_ROUND2_DIR,
+  UPLOAD_ROUND3_DIR,
   UPLOAD_QR_DIR,
   UPLOAD_PAYMENT_DIR,
   UPLOAD_GUIDELINES_DIR,

@@ -149,7 +149,7 @@ async function streamCsv(res, cursor, fieldDefinitions, filename) {
 async function generatePdfReport(res, options) {
   const {
     title,
-    subtitle = 'CraffixWeb Technologies in association with SRIT CSE',
+    subtitle = 'Organized by Craffix Web Technologies',
     filterSummary = 'All Records',
     count = 0,
     filename = 'innovathon-report.pdf',
@@ -312,13 +312,13 @@ async function generateDynamicGuidelinesPdf(res, settings = {}) {
 
   const eventName = settings.eventName || 'INNOVATHON 2026';
   const tagline = settings.tagline || 'Innovate. Build. Transform.';
-  const organizer = settings.organizer || 'CraffixWeb Technologies in association with SRIT CSE';
+  const organizer = settings.organizer || 'Craffix Web Technologies';
   const aboutText = settings.aboutText || 'INNOVATHON 2026 is an inter-college technical hackathon designed to foster technological innovation, collaborative problem-solving, and hands-on software development among student innovators across institutions.';
   const teamMin = settings.teamSize?.min || 4;
   const teamMax = settings.teamSize?.max || 5;
   const round2Fee = typeof settings.round2Fee === 'number' ? settings.round2Fee : 500;
   const round3Fee = typeof settings.round3Fee === 'number' ? settings.round3Fee : 1000;
-  const upiId = settings.upiId || 'craffixweb@upi';
+  const upiId = settings.upiId || 'craffix@upi';
 
   // Helper section header
   const sectionTitle = (title) => {
@@ -364,10 +364,10 @@ async function generateDynamicGuidelinesPdf(res, settings = {}) {
   const domains = Array.isArray(settings.domains) && settings.domains.length > 0
     ? settings.domains
     : [
-        { name: 'AI / Machine Learning', description: 'Intelligent automation, computer vision, natural language understanding, and predictive systems.' },
-        { name: 'Web & Mobile Development', description: 'Full-stack cloud applications, progressive web apps, cross-platform mobile utilities, and developer tools.' },
-        { name: 'IoT & Smart Hardware', description: 'Embedded systems, sensor networks, smart agriculture, robotics, and connected devices.' },
-        { name: 'Open Innovation / Social Impact', description: 'EdTech, MedTech, sustainability, fintech, and novel technological solutions tackling societal challenges.' },
+        { name: 'AI and Intelligent Automation', description: 'Intelligent systems, predictive models, and autonomous solutions using AI/ML and workflow automation.' },
+        { name: 'Smart Campus and Education', description: 'Transform collegiate learning, administrative efficiency, and campus life through modern platforms.' },
+        { name: 'Business and Industry 4.0', description: 'Automated operations, operational intelligence, and financial workflows for enterprises.' },
+        { name: 'Social Impact and Sustainability', description: 'Societal challenges, environmental sustainability, civic engagement, and community wellbeing.' },
       ];
 
   domains.forEach((dom) => {
@@ -381,7 +381,7 @@ async function generateDynamicGuidelinesPdf(res, settings = {}) {
   const instructions = settings.submissionInstructions || {
     round1: 'Submit an abstract concept paper (PDF, PPT, or Word document) or a Google Drive link. Optional 2-minute video pitch.',
     round2: 'Submit technical architecture, framework selections, programming languages, and prototyping document/archive.',
-    round3: '24-hour on-campus development sprint at SRIT. Bring college ID cards and personal development hardware.',
+    round3: '24-hour on-campus development sprint at Sri Ramakrishna Institute of Technology, Coimbatore. Bring college ID cards and personal development hardware.',
   };
 
   doc.fillColor('#1e1b4b').fontSize(10).font('Helvetica-Bold').text('Round 1: Idea Abstract Submission (Online & 100% Free)');
@@ -416,9 +416,9 @@ async function generateDynamicGuidelinesPdf(res, settings = {}) {
   sectionTitle('6. Grand Finale (Round 3) Logistics');
   const venue = settings.round3Venue || {};
   doc.fillColor('#1e293b').fontSize(9).font('Helvetica-Bold').text('Venue: ', { continued: true });
-  doc.fillColor('#475569').font('Helvetica').text(venue.name || 'SRIT Campus, Anantapur');
+  doc.fillColor('#475569').font('Helvetica').text(venue.name || 'Sri Ramakrishna Institute of Technology, Coimbatore');
   doc.fillColor('#1e293b').fontSize(9).font('Helvetica-Bold').text('Address: ', { continued: true });
-  doc.fillColor('#475569').font('Helvetica').text(venue.address || 'Rotarypuram Village, BK Samudram Mandal, Anantapur, Andhra Pradesh - 515701');
+  doc.fillColor('#475569').font('Helvetica').text(venue.address || 'Sri Ramakrishna Institute of Technology, Vattamalaipalayam, NGGO Colony Post, Coimbatore, Tamil Nadu - 641022');
   if (venue.reportingTime) {
     doc.fillColor('#1e293b').fontSize(9).font('Helvetica-Bold').text('Reporting Time: ', { continued: true });
     doc.fillColor('#475569').font('Helvetica').text(venue.reportingTime);
@@ -439,7 +439,7 @@ async function generateDynamicGuidelinesPdf(res, settings = {}) {
     doc.fillColor('#1e293b').fontSize(9).font('Helvetica').text('• 1st Place (Champion): Grand Trophy, Certificate of Excellence & Cash Prize');
     doc.fillColor('#1e293b').fontSize(9).font('Helvetica').text('• 2nd Place (First Runner-Up): Certificate of Excellence & Cash Prize');
     doc.fillColor('#1e293b').fontSize(9).font('Helvetica').text('• 3rd Place (Second Runner-Up): Certificate of Excellence & Cash Prize');
-    doc.fillColor('#1e293b').fontSize(9).font('Helvetica').text('• All Grand Finale Participants: Official Participation Certificate accredited by CraffixWeb & SRIT CSE');
+    doc.fillColor('#1e293b').fontSize(9).font('Helvetica').text('• All Grand Finale Participants: Official Participation Certificate accredited by Craffix Web Technologies');
   }
 
   // ── 8. Contact & Support ─────────────────────────────────────────────────
@@ -465,7 +465,7 @@ async function generateDynamicGuidelinesPdf(res, settings = {}) {
 
     // Running footer
     doc.moveTo(startX, doc.page.height - 30).lineTo(startX + contentWidth, doc.page.height - 30).strokeColor('#e2e8f0').lineWidth(0.5).stroke();
-    doc.fontSize(7.5).font('Helvetica').fillColor('#94a3b8').text(`${eventName} | CraffixWeb Technologies & SRIT CSE`, startX, doc.page.height - 22, { align: 'left', width: contentWidth / 2 });
+    doc.fontSize(7.5).font('Helvetica').fillColor('#94a3b8').text(`${eventName} | Organized by Craffix Web Technologies | Venue: Sri Ramakrishna Institute of Technology, Coimbatore`, startX, doc.page.height - 22, { align: 'left', width: contentWidth / 2 });
     doc.fontSize(7.5).font('Helvetica').fillColor('#64748b').text(`Page ${i + 1} of ${range.count}`, startX + contentWidth / 2, doc.page.height - 22, { align: 'right', width: contentWidth / 2 });
   }
 

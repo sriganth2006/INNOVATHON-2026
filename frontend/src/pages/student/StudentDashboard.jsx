@@ -397,7 +397,7 @@ export default function StudentDashboard() {
                   <div className="w-2 h-2 mt-1.5 rounded-full bg-purple-400"></div>
                   <div>
                     <div className="text-xs font-semibold text-purple-400">Round 3: Grand Finale</div>
-                    <div className="text-[11px] text-slate-400">24-hour on-campus hackathon at SRIT CSE.</div>
+                    <div className="text-[11px] text-slate-400">24-hour on-campus hackathon at Sri Ramakrishna Institute of Technology, Coimbatore.</div>
                   </div>
                 </div>
               </Link>

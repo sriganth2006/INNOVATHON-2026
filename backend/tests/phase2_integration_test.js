@@ -67,7 +67,7 @@ async function runTests() {
     fullName: 'Jane Doe',
     email: 'phase2_student_test@innovathon.com',
     mobile: '9123456780',
-    college: 'SRIT Anantapur',
+    college: 'Sri Ramakrishna Institute of Technology, Coimbatore',
     department: 'CSE',
     year: 3,
     password: 'InitialPassword@2026',

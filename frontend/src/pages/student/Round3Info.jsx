@@ -123,8 +123,8 @@ export default function Round3Info() {
 
   // ── 2. Qualified Round 3 / Finalist View ──────────────────────────────────────
   const { name, address, reportingTime, date, instructions } = venueData || {
-    name: 'SRIT Campus — Main Auditorium',
-    address: 'Srinivasa Ramanujan Institute of Technology, Rotary Nagar, Anantapur, Andhra Pradesh 515701',
+    name: 'Sri Ramakrishna Institute of Technology, Coimbatore — Main Auditorium',
+    address: 'Sri Ramakrishna Institute of Technology, Vattamalaipalayam, NGGO Colony Post, Coimbatore, Tamil Nadu 641022',
     reportingTime: '08:30 AM IST',
     date: new Date('2026-12-05T09:00:00Z'),
     instructions: '1. Bring college ID card and laptop with development tools pre-installed.\n2. Wi-Fi credentials will be issued upon check-in.\n3. Continuous 24-hour on-site mentorship and refreshment schedules.\n4. Final jury evaluation and live prototype demo on Day 2.',
@@ -186,7 +186,7 @@ export default function Round3Info() {
             <MapPin className="w-5 h-5" />
           </div>
           <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Venue Location</h3>
-          <p className="text-sm font-black text-slate-900">{name || 'SRIT Campus'}</p>
+          <p className="text-sm font-black text-slate-900">{name || 'Sri Ramakrishna Institute of Technology, Coimbatore'}</p>
         </div>
       </div>
 

@@ -192,7 +192,8 @@ async function connect(dbTarget, uri, maxRetries = 3) {
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       await mongoose.connect(uri, {
-        serverSelectionTimeoutMS: 10000,
+        serverSelectionTimeoutMS: 45000,
+        connectTimeoutMS: 45000,
       });
 
       // Check topology — replica set is required for safe concurrent writes

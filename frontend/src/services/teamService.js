@@ -58,6 +58,11 @@ export const teamService = {
     return res.data;
   },
 
+  getAdminTeamDetails: async (teamId) => {
+    const res = await api.get(`/admin/teams/${teamId}`);
+    return res.data;
+  },
+
   reassignTeamMentor: async (teamId, mentorId) => {
     const res = await api.patch(`/admin/teams/${teamId}/mentor`, { mentorId });
     return res.data;

@@ -108,7 +108,7 @@ export default function HealthCheckPage() {
             Refresh Status
           </button>
           <span className="text-xs text-slate-500">
-            CraffixWeb Technologies & SRIT CSE
+            Craffix Web Technologies
           </span>
         </div>
       </div>

@@ -23,6 +23,8 @@
 
 ---
 
+---
+
 ## Detailed Phase Logs
 
 ### Phase 1: Project Setup and Database
@@ -583,7 +585,7 @@
 - **Status:** COMPLETED
 - **Completion Notes:**
   - Implemented public landing page (`HomePage.jsx`) with dynamic hero section, interactive countdown timer ticking at 1000ms intervals with smooth fallback, quick statistics ribbon, 4 hackathon domain showcases (AI/ML & Data Science, Web3 & Blockchain, IoT & Embedded Systems, Cloud & DevOps), 3-round timeline roadmap with clear stage descriptions, prize breakdown (₹1,10,000 total awards: ₹50k 1st, ₹30k 2nd, ₹20k 3rd, ₹10k Innovation Award + Trophies and Certificates loaded dynamically from HackathonSettings), FAQ accordion preview, and prominent call-to-action buttons directing students to apply/log in.
-  - Implemented dynamic About page (`AboutPage.jsx`) presenting Admin-editable description (`aboutText`), core mission objectives grid, organizing committee details (SRIT Department of Computer Science and Engineering & CraffixWeb Technologies), and hackathon vision.
+  - Implemented dynamic About page (`AboutPage.jsx`) presenting Admin-editable description (`aboutText`), core mission objectives grid, organizing committee details (Sri Ramakrishna Institute of Technology, Coimbatore & Craffix Web Technologies), and hackathon vision.
   - Implemented interactive Guidelines page (`GuidelinesPage.jsx`) with live search/filter by rule category, collapsible rule accordions, and integrated download trigger for the dynamic/uploaded Guidelines PDF booklet via Phase 8 settings endpoints.
   - Implemented comprehensive Contact page (`ContactPage.jsx`) displaying organizer contact directory (name, role, email, phone), general support channels, operating hours, Google Maps embed for the campus venue, and a rate-limited public contact submission form.
   - Implemented comprehensive FAQ page (`FaqPage.jsx`) featuring instant search, domain/category filter tabs (General, Registration, Rounds, Payment, Eligibility, Technical), and accessible question/answer accordions populated dynamically from MongoDB.
@@ -605,7 +607,7 @@
     - Integrated Phase 8 CSV and PDF export for contact messages (`GET /api/admin/export/contact-messages`).
     - Added `Contact Inquiries` item to Admin sidebar in `DashboardLayout.jsx`.
   - Responsive Navigation & Mobile UI:
-    - `Navbar.jsx`: Fixed top navigation with brand logos (CraffixWeb & SRIT CSE), navigation links, active route indicators, and contextual auth buttons (Dashboard when authenticated, Login/Register when unauthenticated).
+    - `Navbar.jsx`: Fixed top navigation with brand logos (Craffix Web Technologies), navigation links, active route indicators, and contextual auth buttons (Dashboard when authenticated, Login/Register when unauthenticated).
     - `MobileDrawer.jsx`: Touch-friendly off-canvas drawer navigation for mobile screens (<1024px) with backdrop blur, smooth slide transition, and escape key listener.
     - `Footer.jsx`: Responsive multi-column footer with quick links, social media links, support contact details, and copyright notice.
     - `SettingsContext.jsx`: Global provider with SWR-style caching for public hackathon settings across all public views.
@@ -684,7 +686,7 @@
       10. Export Integration: Contact messages can be exported via Phase 8 export controller in both CSV and PDF formats.
       11. Phase 8 Guidelines PDF Preservation: Upload, rules, and download endpoints remain fully functional and uncorrupted.
       12. Seed Safe Initialization Guard & Admin Settings Preservation: `HackathonSettings.isInitialized` flag verified. Seeder skips overwriting when initialized, strictly preserving Admin custom changes across server restarts and subsequent seed runs.
-      13. Prize Pool & Public Event Information Verification: All prizes loaded from `HackathonSettings` verified in official INR denominations (₹50k 1st, ₹30k 2nd, ₹20k 3rd, ₹10k Innovation Award). Verified 0 unsupported dollar claims. Event identity verified matching SRIT CSE and CraffixWeb partnership.
+      13. Prize Pool & Public Event Information Verification: All prizes loaded from `HackathonSettings` verified in official INR denominations (₹50k 1st, ₹30k 2nd, ₹20k 3rd, ₹10k Innovation Award). Verified 0 unsupported dollar claims. Event identity verified matching Craffix Web Technologies organizer.
   - **Regression Test Suites Executed Against Atlas Replica Set:**
     - **Phase 2 (`phase2_integration_test.js`):** ALL 10 TESTS PASSED (Student registration, OTP lockout/cooldown, login, profile, password reset, RBAC).
     - **Phase 3 (`phase3_integration_test.js`):** ALL 13 TESTS PASSED (Admin overview, sequential mentor IDs, duplicate prevention, public lookup, temp password, first-login gate, deactivation, resend credentials).
@@ -715,3 +717,228 @@
   - _Not yet tested._
 - **Known Issues / Remaining Work:**
   - _None recorded._
+
+---
+
+### Special Milestone: Complete Event Management Architecture Upgrade & Demo Purge
+- **Status:** COMPLETED
+- **Date:** 2026-11-20
+- **Summary:**
+  - Converted application from demo/test setup to actual production event management system.
+  - Purged all demo code (`seedDemoData.js`, `resetDemoData.js`, `settingsBackup.js`, `demo_lifecycle_verification_test.js`, backups directory) and removed `isDemo` flags from all Mongoose models and controllers.
+  - MongoDB Atlas configured as primary database (`DB_TARGET=atlas`), with reliable local fallback (`DB_TARGET=local`).
+  - Unified Single Login Page: Removed all role selector tabs (Student, Mentor, Admin). Single Email + Password form with automatic role detection and redirect (`admin` -> `/admin/overview`, `student` -> `/dashboard`).
+  - Removed Mentor Authentication: Mentors no longer have logins, credentials, OTPs, or separate portals. Mentor contact details (`mentorName`, `mentorEmail`, `mentorPhone`, `mentorDepartment`) are entered by Team Leaders during team registration and displayed to Admins.
+  - Removed Independent Member Logins: Non-leader members do not require accounts. Team Leaders register 3 to 4 team members (`fullName`, `email`, `phone`, `department`) directly during team creation (Total team size: 4-5).
+  - Preserved Team Leader & Admin Workflows: Team Leaders manage their teams, Round 1 concepts, Round 2 submissions, and fee payments. Admin manages teams, rounds, submissions, payments, and event settings.
+  - Verified with 100% clean production build (`vite build` exited 0) and backend route loading.
+
+---
+
+### Special Milestone: Admin Portal Redesign & Workflow Enhancement — Phase 2
+- **Status:** COMPLETED
+- **Date:** 2026-11-20
+- **Summary:**
+  - **1. Admin Sidebar Streamlining (`DashboardLayout.jsx`):**
+    - Removed Students and Mentors links from Admin navigation.
+    - Renamed "Round 1 Submissions" to "Rounds & Submissions" and re-routed to `/admin/submissions`.
+    - Retained core links: Overview, Teams, Rounds & Submissions, Rounds & Payments, Results & Emails, Contact Inquiries, Settings & Guidelines.
+  - **2. Streamlined Executive Overview (`AdminOverview.jsx`):**
+    - Simplified Admin Overview to focus exclusively on the single primary operational metric: dynamically fetched **Total Registered Teams** across all streams from MongoDB Atlas.
+    - Removed student stats, mentor stats, college distribution rankings, and charts.
+    - Added direct quick workflow cards (Teams Directory, Rounds & Submissions, Rounds & Payments, Results & Announcements).
+    - Added official reference section detailing the 4 Challenge Streams and their 25 Problem Tracks with expandable accordion.
+  - **3. Application-Wide 4 Official Streams & 25 Problem Tracks Standardized:**
+    - Stream 1: *AI and Intelligent Automation* (7 problem tracks)
+    - Stream 2: *Smart Campus and Education* (6 problem tracks)
+    - Stream 3: *Business and Industry 4.0* (6 problem tracks)
+    - Stream 4: *Social Impact and Sustainability* (6 problem tracks)
+    - Updated active MongoDB Atlas `HackathonSettings` document (`key: 'default'`) without touching other settings, fees, or existing records.
+    - Updated `exportService.js` fallbacks and dynamic team registration / filter dropdowns.
+  - **4. Teams Table Update (`AdminTeams.jsx`):**
+    - Standardized table columns: `| Team Name | Team Leader | Mentor Name | Domain | Action |`.
+    - Added "View Details" button navigating directly to `/admin/teams/${teamId || _id}`.
+    - Table row click also navigates to `/admin/teams/${teamId || _id}`.
+    - Domain filter updated to support the 4 official challenge streams.
+  - **5. Dedicated Team Inspection Page (`AdminTeamDetails.jsx`):**
+    - Created deep-dive view at `/admin/teams/:id`.
+    - Displays Team Name, ID, Domain badge, College, Created Date, Status, and Current Active Round.
+    - Displays Team Leader card (Full Name, Email, Mobile, College, Department, Year).
+    - Displays Faculty Mentor card (Name, Email, Phone, Department, ID).
+    - Displays Team Members Roster supporting both embedded `teamMembers` and User references.
+    - Displays Round 1, Round 2, and Round 3 participation, submission details, fee payment records, and round result awards.
+  - **6. Backend Team Details API (`adminRoutes.js` & `adminController.js`):**
+    - Implemented `GET /api/admin/teams/:id` in `backend/src/controllers/adminController.js`.
+    - Supports lookup by either MongoDB `_id` or unique `teamId` (e.g. `INN-2026-004`).
+    - Populates leader, members, mentor, and aggregates all submissions, payments, and round results.
+  - **7. Application Routing (`App.jsx`):**
+    - Registered `<Route path="/admin/teams/:id" element={<AdminTeamDetails />} />`.
+    - Registered `<Route path="/admin/submissions" element={<AdminRound1 />} />` and redirect alias from `/admin/round1`.
+  - **8. Verification & Build:**
+    - Production frontend build `npm run build` executed and passed cleanly with 0 errors in 13.30s.
+    - MongoDB Atlas `HackathonSettings` updated with 4 streams and 25 problem tracks.
+    - Database connection timeout in `backend/src/config/db.js` adjusted to 45000ms for resilient intercontinental Atlas latency.
+
+---
+
+### Special Milestone: Unified Rounds & Submissions — Phase 3
+- **Status:** COMPLETED
+- **Date:** 2026-11-20
+- **Summary:**
+  - **1. Unified Multi-Round Submissions Hub (`AdminSubmissions.jsx`):**
+    - Built comprehensive directory mapped to `/admin/submissions`.
+    - Three-tab navigation:
+      * Tab 1: *Round 1 – Abstract Submission*
+      * Tab 2: *Round 2 – Implementation Submission*
+      * Tab 3: *Round 3 – Final Submission*
+    - Tab switching triggers dynamic fetching for the selected round's submissions.
+  - **2. Table Presentation Across All Rounds:**
+    - Standardized columns: `| Team Name | Team Leader | Domain | Submission Status | Submitted Date | Action |`.
+    - Displays Team Name and ID, Leader Name and College, Domain badge, and formatted Submission Date.
+    - Actions:
+      * "View Submission" (Eye icon) opening detailed inspection modal.
+      * Individual download action ("Download Abstract", "Download Implementation Files", "Download Final Submission") downloading the actual stored document with original filename preserved.
+      * External Google Drive link button when provided by the team.
+  - **3. Bulk Submissions Archiver ("Download All Submissions"):**
+    - Added "Download All Submissions" button in the header.
+    - Added backend streaming endpoint `GET /api/admin/submissions/download-all?round={1|2|3}` using `archiver`.
+    - Organizes ZIP contents by team name and ID: `{TeamID}_{TeamName}/{OriginalFilename}`.
+    - Preserves original filenames while avoiding intra-team collisions (`name_(1).ext`).
+    - Generates and includes an `ARCHIVE_SUMMARY.txt` manifest listing all archived submissions and byte sizes.
+    - Enforces Admin authentication and handles missing disk files gracefully without crashing.
+  - **4. Submission Inspection Modal:**
+    - Displays Team info, Team Leader card, Faculty Mentor card, Domain, and Round tags.
+    - Displays Executive Abstract, Problem Statement, and Proposed Solution for Round 1.
+    - Displays Technical Architecture, Implementation Approach, Languages, and Frameworks for Round 2.
+    - Displays Final Project Notes for Round 3.
+    - Displays Google Drive link button if provided.
+    - Displays list of uploaded project files with file sizes, mime types, and download buttons.
+  - **5. Backend & Model Enhancements:**
+    - Updated `Submission.js` model schema to support `round: { type: Number, enum: [1, 2, 3] }`.
+    - Configured `UPLOAD_ROUND3_DIR` in `uploadMiddleware.js` (`uploads/submissions/round3`).
+    - Updated `streamDocumentFile` in `submissionController.js` to support Round 3 storage and optional `?fileIndex` parameter.
+    - Updated `listSubmissions` in `adminController.js` to project mentor details and embedded team members.
+    - Added `round3-submissions` support to `exportController.js` for CSV and PDF reports.
+  - **6. Verification & Build:**
+    - Vite production build (`npm run build`) succeeded with 0 errors in 9.21s.
+    - Backend test suite verified model validation for all 3 rounds, upload directory existence, archiver streaming, and Express route registration.
+
+---
+
+### Phase 4 (Redesign): Complete Shortlisting, Payment & Round Management
+- **Status:** COMPLETED
+- **Completion Date:** 2026-11-20
+- **Summary of Implemented Capabilities:**
+  - **1. Centralized Fee Configuration & Immutability:**
+    - Centrally managed `round2Fee` (default ₹500) and `round3Fee` (default ₹1000) in `HackathonSettings`.
+    - Input validation ensures fees cannot be negative and are capped at ₹50,000.
+    - Fee updates apply dynamically to future shortlists without altering existing team snapshots.
+    - Previously shortlisted teams retain their historical fee snapshots in `Team.paymentAmount` and `Team.round3PaymentAmount`.
+  - **2. Round 1 Abstract Shortlisting & Rejection:**
+    - Integrated Round 1 abstract evaluations directly within `/admin/rounds` (Tab 1).
+    - Selecting a team sets `RoundResult` to `Qualified for Next Round`, `team.status = 'Qualified for Next Round'`, assigns the fee snapshot, and sets `paymentStatus = 'Pending'`.
+    - Keeps `team.currentRound = 1` until payment is verified by Admin.
+    - Rejecting a team sets `status = 'Not Selected'`, `paymentStatus = 'Not Required'`, and records Round 1 result as `Not Selected`.
+    - Deselection guard: Backend and UI block deselecting or rejecting a team whose Round 2 payment is already `Submitted` or `Verified`.
+    - Added direct "Inspect Abstract" modal and link to download submission documents.
+  - **3. Payment Verification, Rejection & Attempt History:**
+    - Unified Payment Audit table (Tab 2) with round filters (All, Round 2, Round 3) and status filters (All, Submitted, Verified, Rejected).
+    - Added 1-click "Copy UTR" button with confirmation feedback.
+    - Added protected screenshot streaming and modal preview.
+    - Atomic multi-document verification: sets `Payment.status = 'Verified'`, records `verifiedBy` and `verifiedAt`, sets `Team.paymentStatus = 'Verified'`, and promotes `Team.currentRound = 2`.
+    - Mandatory rejection reason: rejecting a payment updates `Payment.status = 'Rejected'`, records `rejectionReason`, and sets `Team.paymentStatus = 'Rejected'` allowing the student leader to re-submit proof.
+    - Payment Attempt History: Implemented `GET /api/payments/history/:teamId` and modal in Admin UI to review all historical payment attempts (both rejected and resubmitted) for any team.
+    - Verified payments are locked against accidental modification.
+  - **4. Round 2 Evaluation & Prerequisites:**
+    - Round 2 Evaluation table (Tab 3) strictly displays eligible teams and technical implementations.
+    - Enforced prerequisite: A team **cannot** advance to Round 3 unless its Round 2 payment is `Verified`. UI disables the advance button with clear explanation if unverified.
+    - Advancing a team to Round 3 sets `team.currentRound = 3`, `team.status = 'Qualified for Next Round'`, assigns the `round3Fee` snapshot, and sets `round3PaymentStatus = 'Pending'`.
+    - Rejecting a team sets `status = 'Not Selected'` and preserves prior payment records.
+  - **5. Round 3 Finalists, Awards & Onsite Logistics:**
+    - Clarified offline format: Round 3 is an on-site 24-hour hackathon; no online file submission required.
+    - Onsite Logistics form: Configures physical campus venue, address, mandatory reporting date & time, and 24-hr guidelines via `PUT /api/settings/round3-venue`.
+    - Finalists directory: Designates official Finalists and records awards (`Winner`, `First Runner-Up`, `Second Runner-Up`, `Special Mention`, `Finalist Qualifier`).
+  - **6. Verification & Automated Testing:**
+    - Automated E2E verification suite (`backend/tests/phase4_round_mgmt_verification.js`) ran 29 automated test cases against MongoDB Atlas with **29 PASSED, 0 FAILED**.
+    - Verified all test teams and users were completely cleaned up, leaving real Atlas records 100% preserved.
+    - Vite production build (`npm run build`) succeeded with 0 errors in 11.42s.
+
+---
+
+### Phase 5: Complete Round 1 Project Submission Workflow
+- **Status:** COMPLETED
+- **Completion Date:** 2026-11-20
+- **Summary of Implemented Capabilities:**
+  - **1. Accurate Dynamic Team Size Calculation:**
+    - Fixed team size calculation in `submissionController.js` to accurately count Team Leader (1) + registered embedded members (`team.teamMembers.length`), with fallback to legacy `members` without double-counting.
+    - Validates against dynamic `HackathonSettings.teamSize.min` (default: 4 members).
+    - Prevents premature submission when roster is incomplete, returning helpful descriptive errors.
+  - **2. Resilient Faculty Mentor Validation:**
+    - Replaced brittle standalone mentor reference constraint with direct mentor support.
+    - Validates presence of mentor details registered directly on `Team` (`mentorName`, `mentorEmail`) or reference `mentor`.
+    - If a referenced `Mentor` document exists, verifies active status with concurrency-safe write lock.
+  - **3. Hardened File Magic Bytes & Document Security:**
+    - Validates true `%PDF-` magic byte headers on uploaded concept documents via `verifyPdfMagicBytes`, blocking spoofed non-PDF files.
+    - Enforces 10 MB file size limit and containment inside `uploads/submissions/round1/`.
+    - Validates Google Drive / Docs document URLs with strict regex extraction of document ID via `validateGoogleDriveUrl`.
+    - Enforces requirement that at least one document source (PDF upload or Google Drive link) is provided.
+  - **4. Transactional Team Locking & Deadline Enforcement:**
+    - Uses multi-document MongoDB transactions (`runInTransaction`) for atomic concept submission.
+    - Atomically locks team roster (`isLocked = true`) and sets `status = 'Pending'`.
+    - Prevents duplicate Round 1 submissions via unique compound index `{ team: 1, round: 1 }`.
+    - Enforces server-time deadline and toggle rechecks (`settings.round1Open !== false` and `Date.now() <= round1Deadline`) inside the transaction.
+  - **5. Safe Submission Revision & File Replacement:**
+    - Allows Team Leader to edit concept fields (title, abstract, problem statement, proposed solution, tech stack, document sources) before deadline.
+    - Resets submission status to `'Under Review'` while preserving team lock (`isLocked = true`).
+    - Unlinks old PDF from disk only after the update transaction successfully commits; rolls back and deletes newly uploaded PDF if the transaction fails.
+  - **6. RBAC Protected Document Streaming:**
+    - Implemented secure streaming endpoint `GET /api/submissions/:submissionId/document` with strict authorization:
+      - Team Leader and registered team members (both embedded `teamMembers` by email and legacy `members`).
+      - Assigned faculty mentor (by `team.mentor` reference or `team.mentorEmail`).
+      - Administrators.
+      - Blocks unauthorized cross-team students with HTTP 403.
+    - Emits hardened headers: `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, and sanitized filenames.
+  - **7. Student Portal & Admin Archiver Integration:**
+    - Student dashboard (`TeamManagement.jsx`) features dynamic roster readiness bar, submission status badges (`Under Review`, `Feedback Provided`), and concept download action.
+    - Modal (`Round1SubmissionModal.jsx`) supports 50-1000 char abstract, 50-2000 char problem/solution, live character counters, PDF file upload, and Drive link sharing notice.
+    - Seamlessly integrates with Admin unified submissions table (`GET /api/admin/submissions?round=1`) and bulk ZIP archiver (`GET /api/admin/submissions/download-all?round=1`).
+  - **8. Comprehensive Automated Testing & Verification:**
+    - Automated E2E test suite (`backend/tests/phase5_submission_verification.js`) ran 31 automated test scenarios against MongoDB Atlas with **31 PASSED, 0 FAILED**.
+    - Fully cleaned up all isolated test records (`TEST-P5-*`), leaving all 40 production team records completely intact.
+    - Frontend production build (`npm run build`) succeeded cleanly in 13.67s with 0 errors.
+
+---
+
+### Special Milestone: Complete Project Branding Standardization
+- **Status:** COMPLETED
+- **Date:** 2026-11-20
+- **Summary:**
+  - **1. Standardized Official Entities:**
+    - **Sole Organizing Organization:** `Craffix Web Technologies` (properly capitalized with a space between Craffix and Web).
+    - **Host Institution:** `Sri Ramakrishna Institute of Technology, Coimbatore` (replaced all erroneous references to Srinivasa Ramanujan Institute of Technology and Anantapur, AP).
+  - **2. Decoupled Joint / Combined Branding:**
+    - Removed all instances of `CraffixWeb &times; SRIT CSE`, `CraffixWeb × SRIT CSE`, `CraffixWeb & SRIT CSE`, `CraffixWeb Technologies in association with SRIT CSE`, `co-engineered by...`, `Joint Initiative by...`, and `accredited by CraffixWeb & SRIT CSE`.
+    - Distinctly separated organizer branding and academic host attribution across all pages, footers, headers, export PDFs, and notification templates.
+  - **3. Backend & Data Models Updated:**
+    - `HackathonSettings.js`: Defaults updated to `organizer: 'Craffix Web Technologies'`, `collegeName: 'Sri Ramakrishna Institute of Technology, Coimbatore'`, `partnerCompany: 'Craffix Web Technologies'`, and campus address in Coimbatore.
+    - `adminController.js`, `exportController.js`, `settingsController.js`: Fallbacks aligned with `Craffix Web Technologies` and `Sri Ramakrishna Institute of Technology, Coimbatore`.
+    - `exportService.js` & `emailTemplates.js`: Official PDF report headers, running footers, and system email templates updated with decoupled organizer and host institution attributions.
+    - `seed.js`: Seed defaults updated across contact info, organizer details, guidelines, FAQs, and about objectives.
+  - **4. Frontend User Interfaces Standardized:**
+    - `Navbar.jsx`: Logo subtitle updated to `Craffix Web Technologies`.
+    - `Footer.jsx`: Attribution updated to `Organized by Craffix Web Technologies` with campus address in Coimbatore, Tamil Nadu.
+    - `AboutPage.jsx`: Section retitled to *Organizer & Host Institution*, describing Craffix Web Technologies as the organizer and Sri Ramakrishna Institute of Technology, Coimbatore as the host institution.
+    - `ContactPage.jsx`: Venue location and map title updated to Sri Ramakrishna Institute of Technology, Coimbatore.
+    - `ResultsPage.jsx`: Grand Finale venue updated to Sri Ramakrishna Institute of Technology, Coimbatore and footer attribution updated to `Organized by Craffix Web Technologies`.
+    - `JoinByLinkPage.jsx` & `HealthCheckPage.jsx`: Brand subtitles and copyright footers updated to Craffix Web Technologies.
+    - `Round3Info.jsx` & `StudentDashboard.jsx`: On-campus hackathon location updated to Sri Ramakrishna Institute of Technology, Coimbatore.
+    - `AdminRoundManagement.jsx`: UPI placeholder changed to `craffix@upi` and venue address placeholder updated to Sri Ramakrishna Institute of Technology, Coimbatore.
+    - `AdminMentors.jsx`, `MentorDashboard.jsx`, `MentorProfile.jsx`: Default organization set to `Sri Ramakrishna Institute of Technology, Coimbatore`.
+  - **5. Verification & Testing:**
+    - Full repository regex audit confirmed 0 remaining occurrences of prohibited joint branding, `CraffixWeb`, `Srinivasa`, or `Anantapur`.
+    - Frontend production bundle build (`npm run build`) succeeded in 10.33s with 0 errors.
+
+
+
+
+

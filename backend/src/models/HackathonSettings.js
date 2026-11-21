@@ -25,7 +25,7 @@ const hackathonSettingsSchema = new mongoose.Schema(
     // ── Event Identity ────────────────────────────────────────────────────────
     eventName: { type: String, default: 'INNOVATHON 2026' },
     tagline: { type: String, default: 'Innovate. Build. Transform.' },
-    organizer: { type: String, default: 'CraffixWeb Technologies in association with SRIT CSE' },
+    organizer: { type: String, default: 'Craffix Web Technologies' },
     aboutText: { type: String },
 
     // ── About Page Objectives & Organizer Details ─────────────────────────────
@@ -38,9 +38,9 @@ const hackathonSettingsSchema = new mongoose.Schema(
       },
     ],
     organizerDetails: {
-      collegeName: { type: String, default: 'Srinivasa Ramanujan Institute of Technology (SRIT)' },
+      collegeName: { type: String, default: 'Sri Ramakrishna Institute of Technology, Coimbatore' },
       department: { type: String, default: 'Department of Computer Science and Engineering' },
-      partnerCompany: { type: String, default: 'CraffixWeb Technologies' },
+      partnerCompany: { type: String, default: 'Craffix Web Technologies' },
       collaborationSummary: { type: String },
       brochureUrl: { type: String },
       _id: false,
@@ -95,9 +95,10 @@ const hackathonSettingsSchema = new mongoose.Schema(
     // ── Hackathon Domains ─────────────────────────────────────────────────────
     domains: [
       {
-        name: { type: String },
+        name: { type: String, required: true },
         description: { type: String },
         icon: { type: String },
+        tracks: [{ type: String }],
         _id: false,
       },
     ],
@@ -170,7 +171,7 @@ const hackathonSettingsSchema = new mongoose.Schema(
       },
       round3: {
         type: String,
-        default: '24-hour on-campus development sprint at SRIT. Bring college ID cards and personal development hardware.',
+        default: '24-hour on-campus development sprint at Sri Ramakrishna Institute of Technology, Coimbatore. Bring college ID cards and personal development hardware.',
       },
       _id: false,
     },
@@ -194,7 +195,7 @@ const hackathonSettingsSchema = new mongoose.Schema(
 
     // ── Contact Info ──────────────────────────────────────────────────────────
     contactInfo: {
-      companyName: { type: String, default: 'CraffixWeb Technologies' },
+      companyName: { type: String, default: 'Craffix Web Technologies' },
       address: { type: String },
       email: { type: String, default: 'support@innovathon2026.com' },
       phone: { type: String },

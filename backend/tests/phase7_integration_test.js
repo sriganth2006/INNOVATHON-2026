@@ -169,7 +169,7 @@ async function runTests() {
           publishedRounds: [],
           round3Venue: {
             name: 'Main Auditorium',
-            address: 'SRIT Campus, Anantapur',
+            address: 'Sri Ramakrishna Institute of Technology, Coimbatore',
             reportingTime: '08:30 AM',
             instructions: 'Carry college ID cards and laptops.',
           },

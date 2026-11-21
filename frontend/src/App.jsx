@@ -14,7 +14,6 @@ import ContactPage from './pages/public/ContactPage';
 import ApplyPage from './pages/public/ApplyPage';
 import LoginPage from './pages/public/LoginPage';
 import ForgotPasswordPage from './pages/public/ForgotPasswordPage';
-import JoinByLinkPage from './pages/public/JoinByLinkPage';
 import ResultsPage from './pages/public/ResultsPage';
 import StudentDashboard from './pages/student/StudentDashboard';
 import PaymentPage from './pages/student/PaymentPage';
@@ -26,17 +25,13 @@ import AdminOverview from './pages/admin/AdminOverview';
 import AdminStudents from './pages/admin/AdminStudents';
 import AdminMentors from './pages/admin/AdminMentors';
 import AdminTeams from './pages/admin/AdminTeams';
+import AdminTeamDetails from './pages/admin/AdminTeamDetails';
 import AdminRound1 from './pages/admin/AdminRound1';
+import AdminSubmissions from './pages/admin/AdminSubmissions';
 import AdminRoundManagement from './pages/admin/AdminRoundManagement';
 import AdminEmailCenter from './pages/admin/AdminEmailCenter';
 import AdminSettings from './pages/admin/AdminSettings';
 import AdminContactMessages from './pages/admin/AdminContactMessages';
-
-import MentorForcePasswordChange from './pages/mentor/MentorForcePasswordChange';
-import MentorDashboard from './pages/mentor/MentorDashboard';
-import MentorProfile from './pages/mentor/MentorProfile';
-import MentorTeams from './pages/mentor/MentorTeams';
-import MentorSubmissions from './pages/mentor/MentorSubmissions';
 
 function App() {
   return (
@@ -68,7 +63,6 @@ function App() {
           <Route path="/apply" element={<ApplyPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/join/:inviteCode" element={<JoinByLinkPage />} />
 
           {/* Student Protected Routes */}
           <Route path="/student/dashboard" element={<Navigate to="/dashboard" replace />} />
@@ -104,34 +98,6 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/student/dashboard"
-            element={<Navigate to="/dashboard" replace />}
-          />
-
-          {/* Mentor Force Password Change (No sidebar layout) */}
-          <Route
-            path="/mentor/force-change-password"
-            element={
-              <ProtectedRoute allowedRoles={['mentor']}>
-                <MentorForcePasswordChange />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Mentor Portal (With DashboardLayout) */}
-          <Route
-            element={
-              <ProtectedRoute allowedRoles={['mentor']}>
-                <DashboardLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route path="/mentor/dashboard" element={<MentorDashboard />} />
-            <Route path="/mentor/teams" element={<MentorTeams />} />
-            <Route path="/mentor/submissions" element={<MentorSubmissions />} />
-            <Route path="/mentor/profile" element={<MentorProfile />} />
-          </Route>
 
           {/* Admin Portal (With DashboardLayout) */}
           <Route
@@ -145,7 +111,9 @@ function App() {
             <Route path="/admin/students" element={<AdminStudents />} />
             <Route path="/admin/mentors" element={<AdminMentors />} />
             <Route path="/admin/teams" element={<AdminTeams />} />
-            <Route path="/admin/round1" element={<AdminRound1 />} />
+            <Route path="/admin/teams/:id" element={<AdminTeamDetails />} />
+            <Route path="/admin/submissions" element={<AdminSubmissions />} />
+            <Route path="/admin/round1" element={<Navigate to="/admin/submissions" replace />} />
             <Route path="/admin/rounds" element={<AdminRoundManagement />} />
             <Route path="/admin/results" element={<AdminEmailCenter />} />
             <Route path="/admin/contact-messages" element={<AdminContactMessages />} />

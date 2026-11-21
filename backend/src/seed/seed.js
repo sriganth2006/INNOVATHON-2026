@@ -76,7 +76,7 @@ async function seedHackathonSettings() {
           isInitialized: true,
           eventName: 'INNOVATHON 2026',
           tagline: 'Innovate. Build. Transform.',
-          organizer: 'CraffixWeb Technologies in association with SRIT CSE',
+          organizer: 'Craffix Web Technologies',
           aboutText:
             'INNOVATHON 2026 is an inter-college hackathon designed to identify and nurture budding innovators. ' +
             'Teams compete across multiple rounds, showcasing creativity, technical skill, and problem-solving ability.',
@@ -85,28 +85,61 @@ async function seedHackathonSettings() {
 
           domains: [
             {
-              name: 'AI & Data Science',
+              name: 'AI and Intelligent Automation',
               description:
-                'Build intelligent systems, predictive models, and data-driven solutions that harness the power of machine learning and analytics.',
+                'Build intelligent systems, predictive models, and autonomous solutions that harness artificial intelligence, machine learning, and workflow automation.',
               icon: '🤖',
+              tracks: [
+                'AI-powered career readiness and skill-gap analysis',
+                'Intelligent document processing',
+                'Customer-support ticket triage',
+                'Regional-language digital assistants',
+                'AI meeting notes and action tracking',
+                'Customer review and sentiment insights',
+                'AI-assisted code quality and learning review',
+              ],
             },
             {
-              name: 'Web & Cloud Systems',
+              name: 'Smart Campus and Education',
               description:
-                'Design scalable, modern web applications and cloud-native architectures that solve real-world problems.',
-              icon: '🌐',
+                'Transform collegiate learning, administrative efficiency, and campus life through modern digital platforms and student services.',
+              icon: '🎓',
+              tracks: [
+                'Student skill passports and employability tracking',
+                'Campus complaint and maintenance portals',
+                'Placement preparation and mock interviews',
+                'Laboratory and campus resource booking',
+                'Project-team and mentor matching',
+                'Personalised learning progress and study planning',
+              ],
             },
             {
-              name: 'Cybersecurity & FinTech',
+              name: 'Business and Industry 4.0',
               description:
-                'Create secure financial technology solutions and tools that protect digital assets and transactions.',
-              icon: '🔐',
+                'Empower enterprises and small businesses with automated operations, operational intelligence, and financial workflows.',
+              icon: '💼',
+              tracks: [
+                'Small-business operations platforms',
+                'Inventory and demand forecasting',
+                'Employee workload and task allocation',
+                'Invoice reconciliation and payment follow-up',
+                'Customer relationship and sales follow-up systems',
+                'Business data analytics with natural-language insights',
+              ],
             },
             {
-              name: 'Smart Campus & Sustainability',
+              name: 'Social Impact and Sustainability',
               description:
-                'Develop IoT, automation, or green-tech solutions that make campuses smarter and more sustainable.',
+                'Tackle societal challenges, environmental sustainability, civic engagement, and community wellbeing with technology.',
               icon: '🌱',
+              tracks: [
+                'Farmer-to-buyer produce marketplaces',
+                'Waste collection and recycling coordination',
+                'Accessible digital communication',
+                'Community incident reporting and resource coordination',
+                'Water usage monitoring and conservation',
+                'Public grievance and civic issue tracking',
+              ],
             },
           ],
 
@@ -151,8 +184,8 @@ async function seedHackathonSettings() {
           ],
 
           contactInfo: {
-            companyName: 'CraffixWeb Technologies',
-            address: 'SRIT Campus, Anantapur, Andhra Pradesh, India',
+            companyName: 'Craffix Web Technologies',
+            address: 'Sri Ramakrishna Institute of Technology, Coimbatore, Tamil Nadu, India',
             email: contactEmail,
             phone: contactPhone,
             supportHours: 'Monday – Saturday: 9:00 AM – 6:00 PM IST',
@@ -160,20 +193,20 @@ async function seedHackathonSettings() {
             organizers: [
               {
                 name: 'Dr. K. Srinivas',
-                role: 'Head of Department, CSE (SRIT)',
+                role: 'Head of Department, CSE (SRIT Coimbatore)',
                 email: 'cse@srit.ac.in',
                 phone: '+91 98765 43210',
                 order: 0,
               },
               {
                 name: 'Faculty Coordinator',
-                role: 'Assistant Professor, CSE (SRIT)',
+                role: 'Assistant Professor, CSE (SRIT Coimbatore)',
                 email: 'coordinator@srit.ac.in',
                 phone: '+91 98765 43211',
                 order: 1,
               },
               {
-                name: 'CraffixWeb Support Desk',
+                name: 'Craffix Web Support Desk',
                 role: 'Industry Partner Lead',
                 email: 'support@innovathon2026.com',
                 phone: '+91 98765 43212',
@@ -192,7 +225,7 @@ async function seedHackathonSettings() {
             },
             {
               title: 'Industry Mentorship',
-              description: 'Connecting collegiate innovators with industry mentors from CraffixWeb and partner networks.',
+              description: 'Connecting collegiate innovators with industry mentors from Craffix Web Technologies and partner networks.',
               icon: 'GraduationCap',
               order: 1,
             },
@@ -204,16 +237,16 @@ async function seedHackathonSettings() {
             },
             {
               title: 'Grand Finale Sprint',
-              description: 'A 24-hour on-campus development sprint at SRIT to build and showcase complete solutions.',
+              description: 'A 24-hour on-campus development sprint at Sri Ramakrishna Institute of Technology, Coimbatore to build and showcase complete solutions.',
               icon: 'Trophy',
               order: 3,
             },
           ],
 
           organizerDetails: {
-            collegeName: 'Srinivasa Ramanujan Institute of Technology (SRIT)',
+            collegeName: 'Sri Ramakrishna Institute of Technology, Coimbatore',
             department: 'Department of Computer Science and Engineering',
-            partnerCompany: 'CraffixWeb Technologies',
+            partnerCompany: 'Craffix Web Technologies',
             collaborationSummary: 'A premier academia-industry partnership empowering collegiate developers.',
             brochureUrl: '',
           },
@@ -242,7 +275,7 @@ async function seedHackathonSettings() {
             },
             {
               title: 'Round 3 Offline Grand Finale',
-              content: 'Finalists attend an intensive 24-hour on-campus hackathon sprint at SRIT Campus. Bring college ID and development hardware.',
+              content: 'Finalists attend an intensive 24-hour on-campus hackathon sprint at Sri Ramakrishna Institute of Technology, Coimbatore. Bring college ID and development hardware.',
               category: 'General',
               order: 3,
               isPublished: true,
@@ -287,7 +320,7 @@ async function seedHackathonSettings() {
             },
             {
               question: 'Where will the Grand Finale take place?',
-              answer: 'The Grand Finale (Round 3) will be held on-campus at Srinivasa Ramanujan Institute of Technology (SRIT), Anantapur.',
+              answer: 'The Grand Finale (Round 3) will be held on-campus at Sri Ramakrishna Institute of Technology, Coimbatore.',
               category: 'Logistics',
               order: 4,
               isPublished: true,
@@ -330,7 +363,7 @@ async function seedHackathonSettings() {
           },
           {
             title: 'Industry Mentorship',
-            description: 'Connecting collegiate innovators with industry mentors from CraffixWeb and partner networks.',
+            description: 'Connecting collegiate innovators with industry mentors from Craffix Web Technologies and partner networks.',
             icon: 'GraduationCap',
             order: 1,
           },
@@ -342,7 +375,7 @@ async function seedHackathonSettings() {
           },
           {
             title: 'Grand Finale Sprint',
-            description: 'A 24-hour on-campus development sprint at SRIT to build and showcase complete solutions.',
+            description: 'A 24-hour on-campus development sprint at Sri Ramakrishna Institute of Technology, Coimbatore to build and showcase complete solutions.',
             icon: 'Trophy',
             order: 3,
           },
@@ -374,7 +407,7 @@ async function seedHackathonSettings() {
           },
           {
             title: 'Round 3 Offline Grand Finale',
-            content: 'Finalists attend an intensive 24-hour on-campus hackathon sprint at SRIT Campus. Bring college ID and development hardware.',
+            content: 'Finalists attend an intensive 24-hour on-campus hackathon sprint at Sri Ramakrishna Institute of Technology, Coimbatore. Bring college ID and development hardware.',
             category: 'General',
             order: 3,
             isPublished: true,
@@ -421,7 +454,7 @@ async function seedHackathonSettings() {
           },
           {
             question: 'Where will the Grand Finale take place?',
-            answer: 'The Grand Finale (Round 3) will be held on-campus at Srinivasa Ramanujan Institute of Technology (SRIT), Anantapur.',
+            answer: 'The Grand Finale (Round 3) will be held on-campus at Sri Ramakrishna Institute of Technology, Coimbatore.',
             category: 'Logistics',
             order: 4,
             isPublished: true,
@@ -440,9 +473,9 @@ async function seedHackathonSettings() {
       }
       if (!existing.organizerDetails || !existing.organizerDetails.collegeName) {
         existing.organizerDetails = {
-          collegeName: 'Srinivasa Ramanujan Institute of Technology (SRIT)',
+          collegeName: 'Sri Ramakrishna Institute of Technology, Coimbatore',
           department: 'Department of Computer Science and Engineering',
-          partnerCompany: 'CraffixWeb Technologies',
+          partnerCompany: 'Craffix Web Technologies',
           collaborationSummary: 'A premier academia-industry partnership empowering collegiate developers.',
           brochureUrl: '',
         };
@@ -454,20 +487,20 @@ async function seedHackathonSettings() {
         existing.contactInfo.organizers = [
           {
             name: 'Dr. K. Srinivas',
-            role: 'Head of Department, CSE (SRIT)',
+            role: 'Head of Department, CSE (SRIT Coimbatore)',
             email: 'cse@srit.ac.in',
             phone: '+91 98765 43210',
             order: 0,
           },
           {
             name: 'Faculty Coordinator',
-            role: 'Assistant Professor, CSE (SRIT)',
+            role: 'Assistant Professor, CSE (SRIT Coimbatore)',
             email: 'coordinator@srit.ac.in',
             phone: '+91 98765 43211',
             order: 1,
           },
           {
-            name: 'CraffixWeb Support Desk',
+            name: 'Craffix Web Support Desk',
             role: 'Industry Partner Lead',
             email: 'support@innovathon2026.com',
             phone: '+91 98765 43212',

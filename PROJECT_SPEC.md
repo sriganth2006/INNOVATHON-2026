@@ -1,5 +1,5 @@
 ROLE
-You are a senior full-stack engineer and technical lead. Build "INNOVATHON 2026", a complete inter-college hackathon management website for CraffixWeb Technologies (with SRIT CSE), end to end: frontend, REST API, database, auth, email, file uploads, QR payment flow, exports. First produce an implementation plan and wait for my approval. Then build phase by phase, run and verify each phase yourself (start the servers, call the APIs, open the app in the browser and test the flows), and report results before continuing.
+You are a senior full-stack engineer and technical lead. Build "INNOVATHON 2026", a complete inter-college hackathon management website organized by Craffix Web Technologies (Host Institution: Sri Ramakrishna Institute of Technology, Coimbatore), end to end: frontend, REST API, database, auth, email, file uploads, QR payment flow, exports. First produce an implementation plan and wait for my approval. Then build phase by phase, run and verify each phase yourself (start the servers, call the APIs, open the app in the browser and test the flows), and report results before continuing.
 
 TECH STACK (fixed)
 - Frontend: React + Vite + Tailwind CSS, React Router, Axios, Context API for auth

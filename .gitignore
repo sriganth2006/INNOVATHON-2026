@@ -1,5 +1,6 @@
 node_modules/
 .env
+.env.*
 uploads/*
 !uploads/.gitkeep
 dist/
@@ -7,3 +8,9 @@ dist/
 .DS_Store
 **/uploads/*
 !**/uploads/.gitkeep
+backups/
+**/backups/*
+!**/backups/.gitkeep
+*.backup.json
+tmp/
+*.tmp

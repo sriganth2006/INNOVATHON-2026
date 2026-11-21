@@ -514,7 +514,6 @@ module.exports = {
   verifyOtp,
   resendOtp,
   loginUser,
-  loginMentor,
   forgotPassword,
   resetPassword,
   getMe,

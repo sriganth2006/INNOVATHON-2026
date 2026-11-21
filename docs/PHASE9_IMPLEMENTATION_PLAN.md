@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Scope
 
-Phase 9 establishes the public-facing identity, responsive user experience, and public communication channels of **INNOVATHON 2026** for CraffixWeb Technologies (in association with SRIT CSE). All content displayed across public pages is dynamic and driven 100% by MongoDB via the singleton `HackathonSettings` document, allowing administrators to customize event details, objectives, guidelines, domains, FAQs, and contact information without code changes.
+Phase 9 establishes the public-facing identity, responsive user experience, and public communication channels of **INNOVATHON 2026** organized by Craffix Web Technologies and hosted at Sri Ramakrishna Institute of Technology, Coimbatore. All content displayed across public pages is dynamic and driven 100% by MongoDB via the singleton `HackathonSettings` document, allowing administrators to customize event details, objectives, guidelines, domains, FAQs, and contact information without code changes.
 
 ### Core Architectural Principles & Refinement Commitments
 1. **Preservation of `aboutText`**: The existing `HackathonSettings.aboutText` is preserved as the canonical core description and is directly editable in the Admin About editor.
@@ -40,9 +40,9 @@ aboutObjectives: [
   },
 ],
 organizerDetails: {
-  collegeName: { type: String, default: 'Srinivasa Ramanujan Institute of Technology (SRIT)' },
+  collegeName: { type: String, default: 'Sri Ramakrishna Institute of Technology, Coimbatore' },
   department: { type: String, default: 'Department of Computer Science and Engineering' },
-  partnerCompany: { type: String, default: 'CraffixWeb Technologies' },
+  partnerCompany: { type: String, default: 'Craffix Web Technologies' },
   collaborationSummary: { type: String },
   brochureUrl: { type: String },
   _id: false,
@@ -82,7 +82,7 @@ faqs: [
 
 // ── Enhanced Contact Information & Support Personnel ─────────────────────
 contactInfo: {
-  companyName: { type: String, default: 'CraffixWeb Technologies' },
+  companyName: { type: String, default: 'Craffix Web Technologies' },
   address: { type: String },
   email: { type: String, default: 'support@innovathon2026.com' },
   phone: { type: String },
@@ -206,7 +206,7 @@ To avoid duplicate endpoints or conflicting update logic, all settings endpoints
   - Slide-in side drawer for viewport `< 1024px`.
   - Touch targets minimum 44x44px, backdrop blur, outside-click listener, `Esc` key handler, focus trap.
 - **`frontend/src/components/public/Footer.jsx`**:
-  - Branding, CraffixWeb & SRIT CSE joint accreditation, quick links, contact info, dynamic copyright.
+  - Branding, Craffix Web Technologies organizer attribution, Sri Ramakrishna Institute of Technology, Coimbatore host institution info, quick links, contact info, dynamic copyright.
 
 ### 4.2 Public Pages
 1. **`frontend/src/pages/public/HomePage.jsx` (`/`)**:
@@ -214,7 +214,7 @@ To avoid duplicate endpoints or conflicting update logic, all settings endpoints
    - **Hero Section:** Event title, badge, tagline, dynamic `CountdownTimer`, primary CTA `Register Your Team` (`/apply`), secondary CTA `Guidelines & Rules` (`/guidelines` or PDF download).
    - **Event Stats Ribbon:** Team sizes (min 4, max 5), prize pool, round structure (Round 1 Free).
    - **Domain Showcase:** 4 domains (AI/ML & Data Science, Web3 & Blockchain, IoT & Smart Hardware, Cloud & Open Innovation) with icons, descriptions, and focus areas.
-   - **Three Rounds Timeline:** Round 1 (Idea Abstract & Video), Round 2 (Technical Architecture & Prototyping), Round 3 (24-Hour Offline Hackathon at SRIT).
+   - **Three Rounds Timeline:** Round 1 (Idea Abstract & Video), Round 2 (Technical Architecture & Prototyping), Round 3 (24-Hour Offline Hackathon at Sri Ramakrishna Institute of Technology, Coimbatore).
    - **Prizes Showcase:** 1st, 2nd, 3rd place cash awards + domain excellence rewards.
    - **FAQ Preview Section:** Top FAQs with accordion and link to full `/faqs`.
    - **CTA Section:** Urgency reminder with quick registration button.
@@ -222,8 +222,8 @@ To avoid duplicate endpoints or conflicting update logic, all settings endpoints
 2. **`frontend/src/pages/public/AboutPage.jsx` (`/about`)**:
    - Displays canonical `HackathonSettings.aboutText` at the top of the page.
    - Event Objectives & Mission cards (`aboutObjectives`).
-   - Organizing Collaboration: CraffixWeb Technologies & SRIT CSE Department partnership profiles.
-   - Venue & Campus highlight for Round 3 (SRIT College campus facilities).
+   - Organizing Committee: Craffix Web Technologies (organizer) & Sri Ramakrishna Institute of Technology, Coimbatore (academic host).
+   - Venue & Campus highlight for Round 3 (Sri Ramakrishna Institute of Technology, Coimbatore campus facilities).
 
 3. **`frontend/src/pages/public/GuidelinesPage.jsx` (`/guidelines`)**:
    - Categorized rules viewer (`All`, `General`, `Eligibility`, `Submission`, `Evaluation`, `Code of Conduct`).

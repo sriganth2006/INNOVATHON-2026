@@ -6,6 +6,35 @@
 
 const mongoose = require('mongoose');
 
+/** Sub-schema for team members registered directly by the Team Leader */
+const teamMemberSubSchema = new mongoose.Schema(
+  {
+    fullName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    email: {
+      type: String,
+      required: true,
+      trim: true,
+      lowercase: true,
+    },
+    phone: {
+      type: String,
+      trim: true,
+    },
+    department: {
+      type: String,
+      trim: true,
+    },
+    year: {
+      type: Number,
+    },
+  },
+  { _id: true }
+);
+
 const teamSchema = new mongoose.Schema(
   {
     /** System-generated unique Team ID, e.g. TEAM-2026-001 */
@@ -50,7 +79,10 @@ const teamSchema = new mongoose.Schema(
       unique: true, // a student can lead only one team
     },
 
-    /** All team members (including the leader) */
+    /** Embedded member records entered directly by the Team Leader */
+    teamMembers: [teamMemberSubSchema],
+
+    /** Legacy references to User documents (for existing records and leader lookup) */
     members: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -58,7 +90,26 @@ const teamSchema = new mongoose.Schema(
       },
     ],
 
-    /** Assigned mentor */
+    /** Direct Mentor Information entered by Team Leader */
+    mentorName: {
+      type: String,
+      trim: true,
+    },
+    mentorEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+    },
+    mentorPhone: {
+      type: String,
+      trim: true,
+    },
+    mentorDepartment: {
+      type: String,
+      trim: true,
+    },
+
+    /** Legacy reference to Mentor document (for backward compatibility) */
     mentor: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Mentor',

@@ -7,10 +7,14 @@
 
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const fs = require('fs');
+const path = require('path');
+const archiver = require('archiver');
 const User = require('../models/User');
 const Mentor = require('../models/Mentor');
 const Team = require('../models/Team');
 const Submission = require('../models/Submission');
+const Payment = require('../models/Payment');
 const RoundResult = require('../models/RoundResult');
 const HackathonSettings = require('../models/HackathonSettings');
 const EmailDeliveryLog = require('../models/EmailDeliveryLog');
@@ -19,6 +23,15 @@ const { sendSuccess, sendError } = require('../utils/apiResponse');
 const { runInTransaction } = require('../utils/transactionHelper');
 const { generateMentorId, generateTempPassword } = require('../utils/idGenerator');
 const { sendMail } = require('../config/mailer');
+const {
+  UPLOAD_ROUND1_DIR,
+  UPLOAD_ROUND2_DIR,
+  UPLOAD_ROUND3_DIR,
+} = require('../middleware/uploadMiddleware');
+const {
+  resolveContainedFilePath,
+  sanitizeDownloadFilename,
+} = require('../utils/fileSecurity');
 
 /**
  * @desc    Get dashboard overview statistics and aggregations
@@ -54,6 +67,7 @@ const getOverviewStats = asyncHandler(async (req, res) => {
   ]);
 
   return sendSuccess(res, 'Overview statistics retrieved.', {
+    totalTeams,
     totals: {
       students: totalStudents,
       verifiedStudents,
@@ -166,7 +180,7 @@ const createMentor = asyncHandler(async (req, res) => {
     mobile: mobile ? mobile.trim() : '',
     department: department.trim(),
     designation: designation ? designation.trim() : 'Mentor',
-    organization: organization ? organization.trim() : 'SRIT CSE',
+    organization: organization ? organization.trim() : 'Sri Ramakrishna Institute of Technology, Coimbatore',
     passwordHash,
     mustChangePassword: true,
     isActive: true,
@@ -540,6 +554,47 @@ const reassignTeamMentor = asyncHandler(async (req, res) => {
 });
 
 /**
+ * @desc    Get complete individual team details (roster, submissions, payments, results)
+ * @route   GET /api/admin/teams/:id
+ * @access  Auth (Admin)
+ */
+const getTeamDetails = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+
+  const isObjectId = mongoose.Types.ObjectId.isValid(id);
+  const team = await Team.findOne({
+    $or: [
+      ...(isObjectId ? [{ _id: id }] : []),
+      { teamId: id.toString().trim().toUpperCase() },
+      { teamId: id.toString().trim() },
+    ],
+  })
+    .populate('leader', 'fullName email mobile college department year')
+    .populate('members', 'fullName email mobile college department year')
+    .populate('mentor', 'mentorId fullName email mobile department designation organization');
+
+  if (!team) {
+    return sendError(res, 'Team not found.', null, 404);
+  }
+
+  // Fetch submissions across all rounds for this team
+  const submissions = await Submission.find({ team: team._id }).sort({ round: 1 });
+
+  // Fetch payments across all rounds for this team
+  const payments = await Payment.find({ team: team._id }).sort({ round: 1 });
+
+  // Fetch round results across all rounds for this team
+  const results = await RoundResult.find({ team: team._id }).sort({ round: 1 });
+
+  return sendSuccess(res, 'Team details retrieved successfully.', {
+    team,
+    submissions,
+    payments,
+    results,
+  });
+});
+
+/**
  * @desc    List all Round 1 submissions with filtering and pagination
  * @route   GET /api/admin/submissions
  * @access  Auth (Admin)
@@ -576,7 +631,7 @@ const listSubmissions = asyncHandler(async (req, res) => {
     Submission.find(query)
       .populate({
         path: 'team',
-        select: 'teamId teamName domain college leader members mentor isLocked status',
+        select: 'teamId teamName domain college leader members mentor mentorName mentorEmail mentorPhone mentorDepartment teamMembers isLocked status paymentAmount paymentStatus round3PaymentAmount round3PaymentStatus currentRound',
         populate: [
           { path: 'leader', select: 'fullName email mobile college' },
           { path: 'mentor', select: 'mentorId fullName department designation' },
@@ -626,6 +681,119 @@ const getAdminSubmissionDetails = asyncHandler(async (req, res) => {
   }
 
   return sendSuccess(res, 'Submission details retrieved.', { submission });
+});
+
+/**
+ * @desc    Bulk download all submission files for a round as a structured ZIP archive
+ * @route   GET /api/admin/submissions/download-all
+ * @access  Auth (Admin)
+ */
+const downloadAllSubmissions = asyncHandler(async (req, res) => {
+  const round = parseInt(req.query.round, 10) || 1;
+  if (![1, 2, 3].includes(round)) {
+    return sendError(res, 'Invalid round specified. Must be 1, 2, or 3.', null, 400);
+  }
+
+  const submissions = await Submission.find({ round })
+    .populate('team', 'teamId teamName')
+    .lean();
+
+  const baseDir = round === 3 ? UPLOAD_ROUND3_DIR : (round === 2 ? UPLOAD_ROUND2_DIR : UPLOAD_ROUND1_DIR);
+
+  // Collect valid files to archive
+  const validFiles = [];
+
+  for (const sub of submissions) {
+    if (!sub.files || sub.files.length === 0) continue;
+
+    const rawTeamName = sub.team?.teamName || 'Unknown_Team';
+    const rawTeamId = sub.team?.teamId || 'TEAM';
+    // Clean folder name: alphanumeric, dashes, underscores
+    const safeFolderName = `${rawTeamId}_${rawTeamName}`.replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_');
+
+    // Keep track of filename uniqueness within each team folder
+    const usedFilenamesInFolder = new Set();
+
+    for (let i = 0; i < sub.files.length; i++) {
+      const file = sub.files[i];
+      if (!file.storedName) continue;
+
+      let resolvedPath;
+      try {
+        resolvedPath = resolveContainedFilePath(baseDir, file.storedName);
+        if (!fs.existsSync(resolvedPath)) continue;
+      } catch {
+        continue;
+      }
+
+      // Preserve original filename or fallback
+      let originalName = sanitizeDownloadFilename(file.originalName, `document_${i + 1}`);
+      if (usedFilenamesInFolder.has(originalName.toLowerCase())) {
+        const ext = path.extname(originalName);
+        const nameWithoutExt = path.basename(originalName, ext);
+        originalName = `${nameWithoutExt}_(${i + 1})${ext}`;
+      }
+      usedFilenamesInFolder.add(originalName.toLowerCase());
+
+      const archivePath = `${safeFolderName}/${originalName}`;
+      validFiles.push({
+        diskPath: resolvedPath,
+        archivePath,
+        teamId: rawTeamId,
+        teamName: rawTeamName,
+        originalName,
+        size: file.size || 0,
+      });
+    }
+  }
+
+  if (validFiles.length === 0) {
+    return sendError(res, `No uploaded submission files found on disk for Round ${round}.`, null, 404);
+  }
+
+  // Support both functional archiver('zip') and class-based ZipArchive
+  let archive;
+  if (typeof archiver === 'function') {
+    archive = archiver('zip', { zlib: { level: 6 } });
+  } else if (archiver.ZipArchive) {
+    archive = new archiver.ZipArchive({ zlib: { level: 6 } });
+  } else if (archiver.default && typeof archiver.default === 'function') {
+    archive = archiver.default('zip', { zlib: { level: 6 } });
+  } else {
+    throw new Error('Unsupported archiver module format');
+  }
+
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="INNOVATHON_2026_Round_${round}_Submissions.zip"`);
+  res.setHeader('Cache-Control', 'no-cache');
+
+  archive.on('error', (err) => {
+    console.error('[BULK DOWNLOAD ERROR]', err);
+    if (!res.headersSent) {
+      res.status(500).json({ success: false, message: 'Failed to create zip archive' });
+    }
+  });
+
+  archive.pipe(res);
+
+  for (const item of validFiles) {
+    archive.file(item.diskPath, { name: item.archivePath });
+  }
+
+  // Create manifest summary
+  const manifest = [
+    `INNOVATHON 2026 — Round ${round} Submissions Archive`,
+    `Generated At: ${new Date().toLocaleString('en-IN')}`,
+    `Total Submissions Found: ${submissions.length}`,
+    `Total Files Archived: ${validFiles.length}`,
+    '',
+    'Archived Files by Team:',
+    ...validFiles.map((f, idx) => `${idx + 1}. [${f.teamId}] ${f.teamName} -> ${f.archivePath} (${(f.size / 1024).toFixed(1)} KB)`),
+  ].join('\n');
+
+  archive.append(manifest, { name: 'ARCHIVE_SUMMARY.txt' });
+
+  await archive.finalize();
 });
 
 /**
@@ -688,6 +856,7 @@ const shortlistRound1Teams = asyncHandler(async (req, res) => {
         team.status = 'Qualified for Next Round';
         team.paymentAmount = commonFee;
         team.paymentStatus = 'Pending';
+        team.currentRound = 1;
         await team.save({ session });
 
         await RoundResult.findOneAndUpdate(
@@ -813,7 +982,7 @@ const evaluateRound2Teams = asyncHandler(async (req, res) => {
             status: 'Qualified for Next Round',
             confirmedBy: adminId,
           },
-          { upsert: true, new: true, session }
+          { upsert: true, returnDocument: 'after', session }
         );
 
         results.push({
@@ -836,7 +1005,7 @@ const evaluateRound2Teams = asyncHandler(async (req, res) => {
             status: 'Not Selected',
             confirmedBy: adminId,
           },
-          { upsert: true, new: true, session }
+          { upsert: true, returnDocument: 'after', session }
         );
 
         results.push({ teamId: team.teamId, status: team.status });
@@ -897,25 +1066,28 @@ const manageRound3Finalists = asyncHandler(async (req, res) => {
             status: 'Finalist',
             confirmedBy: adminId,
           },
-          { upsert: true, new: true, session }
+          { upsert: true, returnDocument: 'after', session }
         );
 
         results.push({ teamId: team.teamId, status: team.status });
       } else if (action === 'award') {
         const finalAward = (award || 'Winner').trim();
+        team.status = 'Finalist';
+        await team.save({ session });
+
         await RoundResult.findOneAndUpdate(
-          { team: team._id, round: 'Final' },
+          { team: team._id, round: 'Round 3' },
           {
             team: team._id,
-            round: 'Final',
-            status: 'Selected',
+            round: 'Round 3',
+            status: 'Finalist',
             award: finalAward,
             confirmedBy: adminId,
           },
-          { upsert: true, new: true, session }
+          { upsert: true, returnDocument: 'after', session }
         );
 
-        results.push({ teamId: team.teamId, award: finalAward });
+        results.push({ teamId: team.teamId, status: team.status, award: finalAward });
       } else {
         const err = new Error(`Invalid action '${action}' for team ${team.teamId}.`);
         err.statusCode = 400;
@@ -936,9 +1108,11 @@ module.exports = {
   resendMentorCredentials,
   getMentorActivity,
   listTeams,
+  getTeamDetails,
   reassignTeamMentor,
   listSubmissions,
   getAdminSubmissionDetails,
+  downloadAllSubmissions,
   shortlistRound1Teams,
   evaluateRound2Teams,
   manageRound3Finalists,

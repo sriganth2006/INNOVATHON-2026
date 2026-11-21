@@ -39,7 +39,7 @@ export default function AdminMentors() {
     mobile: '',
     department: '',
     designation: 'Mentor',
-    organization: 'SRIT CSE',
+    organization: 'Sri Ramakrishna Institute of Technology, Coimbatore',
   });
 
   // Activity modal
@@ -107,7 +107,7 @@ export default function AdminMentors() {
           mobile: '',
           department: '',
           designation: 'Mentor',
-          organization: 'SRIT CSE',
+          organization: 'Sri Ramakrishna Institute of Technology, Coimbatore',
         });
         fetchMentors();
       }
@@ -417,7 +417,7 @@ export default function AdminMentors() {
                   </label>
                   <input
                     type="text"
-                    placeholder="SRIT CSE"
+                    placeholder="Sri Ramakrishna Institute of Technology, Coimbatore"
                     value={form.organization}
                     onChange={(e) => setForm({ ...form, organization: e.target.value })}
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"

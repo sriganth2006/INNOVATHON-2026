@@ -128,7 +128,7 @@ async function runTests() {
         mobile: '9876543210',
         department: 'Computer Science & Engineering',
         designation: 'Associate Professor',
-        organization: 'SRIT Anantapur',
+        organization: 'Sri Ramakrishna Institute of Technology, Coimbatore',
       },
       adminToken
     );

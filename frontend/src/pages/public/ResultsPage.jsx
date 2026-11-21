@@ -156,6 +156,33 @@ export default function ResultsPage() {
         ) : (
           /* Published Results State */
           <div>
+            {/* Round 3 Offline Grand Finale Banner */}
+            {activeRound === 'Round 3' && (
+              <div className="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-indigo-500/10 border-2 border-amber-300 rounded-2xl p-5 mb-6 shadow-sm">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center text-lg shadow-sm">
+                      📍
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-200">
+                          Conducted Offline
+                        </span>
+                        <span className="text-xs font-semibold text-slate-500">24-Hour Hackathon</span>
+                      </div>
+                      <h2 className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
+                        On-Campus Grand Finale at Sri Ramakrishna Institute of Technology, Coimbatore
+                      </h2>
+                    </div>
+                  </div>
+                  <div className="text-xs text-slate-600 bg-white/90 border border-amber-200 px-3 py-1.5 rounded-lg shadow-xs">
+                    <span className="font-semibold text-slate-800">Evaluation Mode:</span> 24-hour on-site jury review & prototype demo
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Search & Filters */}
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-6 flex flex-col md:flex-row gap-4 justify-between items-center">
               <div className="w-full md:w-96 relative">
@@ -277,7 +304,7 @@ export default function ResultsPage() {
 
       {/* Footer */}
       <footer className="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-500">
-        <p>&copy; 2026 INNOVATHON. CraffixWeb Technologies in association with SRIT CSE. All rights reserved.</p>
+        <p>&copy; 2026 INNOVATHON. Organized by Craffix Web Technologies. All rights reserved.</p>
       </footer>
     </div>
   );

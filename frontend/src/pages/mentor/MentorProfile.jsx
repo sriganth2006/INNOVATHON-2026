@@ -125,7 +125,7 @@ export default function MentorProfile() {
             </div>
             <div className="flex items-center gap-2">
               <Building className="w-4 h-4 text-slate-400" />
-              <span className="truncate">{user?.organization || 'SRIT CSE'}</span>
+              <span className="truncate">{user?.organization || 'Sri Ramakrishna Institute of Technology, Coimbatore'}</span>
             </div>
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-500" />
@@ -221,7 +221,7 @@ export default function MentorProfile() {
                 </label>
                 <input
                   type="text"
-                  placeholder="SRIT CSE"
+                  placeholder="Sri Ramakrishna Institute of Technology, Coimbatore"
                   value={profile.organization}
                   onChange={(e) => setProfile({ ...profile, organization: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"

@@ -37,20 +37,12 @@ export default function DashboardLayout() {
   const navItems = {
     admin: [
       { name: 'Overview', path: '/admin/overview', icon: LayoutDashboard },
-      { name: 'Students', path: '/admin/students', icon: Users },
-      { name: 'Mentors', path: '/admin/mentors', icon: GraduationCap },
       { name: 'Teams', path: '/admin/teams', icon: Shield },
-      { name: 'Round 1 Submissions', path: '/admin/round1', icon: FileText },
+      { name: 'Rounds & Submissions', path: '/admin/submissions', icon: FileText },
       { name: 'Rounds & Payments', path: '/admin/rounds', icon: Layers },
       { name: 'Results & Emails', path: '/admin/results', icon: Award },
       { name: 'Contact Inquiries', path: '/admin/contact-messages', icon: Mail },
       { name: 'Settings & Guidelines', path: '/admin/settings', icon: Settings },
-    ],
-    mentor: [
-      { name: 'Dashboard', path: '/mentor/dashboard', icon: LayoutDashboard },
-      { name: 'Assigned Teams', path: '/mentor/teams', icon: Users },
-      { name: 'Submissions', path: '/mentor/submissions', icon: FileText },
-      { name: 'Profile & Settings', path: '/mentor/profile', icon: User },
     ],
     student: [
       { name: 'My Dashboard', path: '/dashboard', icon: LayoutDashboard },

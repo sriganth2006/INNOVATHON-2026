@@ -38,7 +38,7 @@ function wrapTemplate(contentHtml) {
   <div class="container">
     <div class="header">
       <h1>INNOVATHON 2026</h1>
-      <p>CraffixWeb Technologies in association with SRIT CSE</p>
+      <p>Organized by Craffix Web Technologies | Sri Ramakrishna Institute of Technology, Coimbatore</p>
     </div>
     <div class="body">
       ${contentHtml}
@@ -102,7 +102,7 @@ function getRoundResultSelectionTemplate({
           hasVenue
             ? `
           <p style="margin: 0 0 4px;"><strong>Venue:</strong> ${round3Venue.name || 'Campus Auditorium'}</p>
-          <p style="margin: 0 0 4px;"><strong>Address:</strong> ${round3Venue.address || 'SRIT Campus'}</p>
+          <p style="margin: 0 0 4px;"><strong>Address:</strong> ${round3Venue.address || 'Sri Ramakrishna Institute of Technology, Coimbatore'}</p>
           <p style="margin: 0 0 4px;"><strong>Reporting Time:</strong> ${round3Venue.reportingTime || '08:30 AM'}</p>
           ${round3Venue.instructions ? `<p style="margin: 6px 0 0; font-size: 13px; color: #475569;"><strong>Instructions:</strong> ${round3Venue.instructions}</p>` : ''}
         `

@@ -12,6 +12,7 @@ const {
   submitPaymentProof,
   streamPaymentScreenshot,
   listPayments,
+  getTeamPaymentHistory,
   verifyPayment,
   rejectPayment,
 } = require('../controllers/paymentController');
@@ -54,6 +55,7 @@ router.get('/:paymentId/screenshot', protect, streamPaymentScreenshot);
 
 // ── Admin Payment Routes ─────────────────────────────────────────────────────
 router.get('/', protect, authorizeRoles('admin'), listPayments);
+router.get('/history/:teamId', protect, authorizeRoles('admin'), getTeamPaymentHistory);
 
 router.patch(
   '/:paymentId/verify',

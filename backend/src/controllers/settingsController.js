@@ -57,7 +57,7 @@ const getPublicSettings = asyncHandler(async (req, res) => {
       .filter((f) => f.isPublished !== false)
       .sort((a, b) => (a.order || 0) - (b.order || 0)),
     contactInfo: {
-      companyName: settings.contactInfo?.companyName || 'CraffixWeb Technologies',
+      companyName: settings.contactInfo?.companyName || 'Craffix Web Technologies',
       address: settings.contactInfo?.address || '',
       email: settings.contactInfo?.email || 'support@innovathon2026.com',
       phone: settings.contactInfo?.phone || '',
@@ -183,7 +183,11 @@ const streamPaymentQr = asyncHandler(async (req, res) => {
  * @access  Auth (Admin)
  */
 const updateRound3Venue = asyncHandler(async (req, res) => {
-  const { name, address, reportingTime, date, instructions } = req.body;
+  const name = (req.body.name || req.body.venue || '').trim();
+  const address = (req.body.address || '').trim();
+  const reportingTime = (req.body.reportingTime || '').trim();
+  const date = req.body.date ? new Date(req.body.date) : new Date();
+  const instructions = (req.body.instructions || '').trim();
 
   let settings = await HackathonSettings.findOne({ key: 'default' });
   if (!settings) {
@@ -191,11 +195,11 @@ const updateRound3Venue = asyncHandler(async (req, res) => {
   }
 
   settings.round3Venue = {
-    name: name.trim(),
-    address: address.trim(),
-    reportingTime: reportingTime.trim(),
-    date: new Date(date),
-    instructions: instructions.trim(),
+    name,
+    address,
+    reportingTime,
+    date,
+    instructions,
   };
 
   await settings.save();
@@ -248,23 +252,6 @@ const getRound3Venue = asyncHandler(async (req, res) => {
  * @access  Auth (Admin)
  */
 const updateRound2Fee = asyncHandler(async (req, res) => {
-  // Lock the fee once Round 2 shortlisting begins
-  const isLocked = await Team.exists({
-    $or: [
-      { paymentStatus: { $in: ['Pending', 'Submitted', 'Verified', 'Rejected'] } },
-      { currentRound: { $gte: 2 } },
-    ],
-  });
-
-  if (isLocked) {
-    return sendError(
-      res,
-      'Cannot modify Round 2 fee after Round 2 shortlisting has begun. Fee is locked.',
-      null,
-      400
-    );
-  }
-
   const { round2Fee } = req.body;
   const feeNum = Number(round2Fee);
 
@@ -280,7 +267,7 @@ const updateRound2Fee = asyncHandler(async (req, res) => {
   settings.round2Fee = feeNum;
   await settings.save();
 
-  return sendSuccess(res, `Round 2 common payment fee updated to ₹${feeNum}.`, {
+  return sendSuccess(res, `Round 2 common payment fee updated to ₹${feeNum}. This fee applies to future shortlists. Previously shortlisted teams retain their fee snapshots.`, {
     round2Fee: settings.round2Fee,
     isLocked: false,
   });
@@ -292,19 +279,12 @@ const updateRound2Fee = asyncHandler(async (req, res) => {
  * @access  Auth (Admin, Student)
  */
 const getRound2Fee = asyncHandler(async (req, res) => {
-  const isLocked = await Team.exists({
-    $or: [
-      { paymentStatus: { $in: ['Pending', 'Submitted', 'Verified', 'Rejected'] } },
-      { currentRound: { $gte: 2 } },
-    ],
-  });
-
   const settings = await HackathonSettings.findOne({ key: 'default' });
   const round2Fee = settings?.round2Fee ?? 500;
 
   return sendSuccess(res, 'Round 2 fee retrieved.', {
     round2Fee,
-    isLocked: !!isLocked,
+    isLocked: false,
   });
 });
 
@@ -314,24 +294,6 @@ const getRound2Fee = asyncHandler(async (req, res) => {
  * @access  Auth (Admin)
  */
 const updateRound3Fee = asyncHandler(async (req, res) => {
-  // Lock the Round 3 fee once Round 3 shortlisting begins
-  const isLocked = await Team.exists({
-    $or: [
-      { round3PaymentStatus: { $in: ['Pending', 'Submitted', 'Verified', 'Rejected'] } },
-      { currentRound: { $gte: 3 } },
-      { status: 'Finalist' },
-    ],
-  });
-
-  if (isLocked) {
-    return sendError(
-      res,
-      'Cannot modify Round 3 fee after Round 3 shortlisting has begun. Fee is locked.',
-      null,
-      400
-    );
-  }
-
   const { round3Fee } = req.body;
   const feeNum = Number(round3Fee);
 
@@ -347,7 +309,7 @@ const updateRound3Fee = asyncHandler(async (req, res) => {
   settings.round3Fee = feeNum;
   await settings.save();
 
-  return sendSuccess(res, `Round 3 common payment fee updated to ₹${feeNum}.`, {
+  return sendSuccess(res, `Round 3 common payment fee updated to ₹${feeNum}. This fee applies to future round advancements. Previously advanced teams retain their fee snapshots.`, {
     round3Fee: settings.round3Fee,
     isLocked: false,
   });
@@ -359,20 +321,12 @@ const updateRound3Fee = asyncHandler(async (req, res) => {
  * @access  Auth (Admin, Student)
  */
 const getRound3Fee = asyncHandler(async (req, res) => {
-  const isLocked = await Team.exists({
-    $or: [
-      { round3PaymentStatus: { $in: ['Pending', 'Submitted', 'Verified', 'Rejected'] } },
-      { currentRound: { $gte: 3 } },
-      { status: 'Finalist' },
-    ],
-  });
-
   const settings = await HackathonSettings.findOne({ key: 'default' });
   const round3Fee = settings?.round3Fee ?? 1000;
 
   return sendSuccess(res, 'Round 3 fee retrieved.', {
     round3Fee,
-    isLocked: !!isLocked,
+    isLocked: false,
   });
 });
 

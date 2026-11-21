@@ -34,7 +34,7 @@ export default function MentorDashboard() {
               Welcome, {user?.fullName}!
             </h2>
             <p className="text-sm text-blue-200 mt-1">
-              Department of {user?.department || 'Engineering'} • {user?.organization || 'SRIT'}
+              Department of {user?.department || 'Engineering'} • {user?.organization || 'Sri Ramakrishna Institute of Technology, Coimbatore'}
             </p>
           </div>
           <Link

@@ -325,6 +325,55 @@ async function exportResource(req, res, next) {
         break;
       }
 
+      case 'round3-submissions': {
+        Model = Submission;
+        query = { round: 3 };
+        reportTitle = 'Round 3 Final Submissions & Project Ledger';
+
+        if (status) query.status = status;
+        if (search) {
+          query.$or = [
+            { title: new RegExp(search, 'i') },
+            { techStack: new RegExp(search, 'i') },
+          ];
+        }
+
+        populateFields = [
+          {
+            path: 'team',
+            select: 'teamId teamName domain leader',
+            populate: { path: 'leader', select: 'fullName email college' },
+          },
+        ];
+
+        fieldDefinitions = [
+          { label: 'Team ID', value: (d) => (d.team ? d.team.teamId : '') },
+          { label: 'Team Name', value: (d) => (d.team ? d.team.teamName : '') },
+          { label: 'Leader Name', value: (d) => (d.team && d.team.leader ? d.team.leader.fullName : '') },
+          { label: 'Leader Email', value: (d) => (d.team && d.team.leader ? d.team.leader.email : '') },
+          { label: 'College', value: (d) => (d.team && d.team.leader ? d.team.leader.college : '') },
+          { label: 'Project Title', path: 'title' },
+          { label: 'Tech Stack', path: 'techStack' },
+          { label: 'Status', path: 'status' },
+          { label: 'Score', path: 'score' },
+          { label: 'Admin Feedback', path: 'adminFeedback' },
+          {
+            label: 'Submitted At',
+            value: (d) => (d.submittedAt ? new Date(d.submittedAt).toISOString() : ''),
+          },
+        ];
+
+        pdfColumns = [
+          { label: 'Team Name', width: 130, value: (d) => (d.team ? d.team.teamName : '-') },
+          { label: 'Project Title', width: 170, value: (d) => d.title },
+          { label: 'Tech Stack', width: 140, value: (d) => d.techStack || '-' },
+          { label: 'Status', width: 90, value: (d) => d.status },
+          { label: 'Score', width: 50, align: 'center', value: (d) => (d.score !== undefined && d.score !== null ? d.score : '-') },
+          { label: 'Submitted', width: 90, value: (d) => (d.submittedAt ? new Date(d.submittedAt).toLocaleDateString('en-IN') : '-') },
+        ];
+        break;
+      }
+
       case 'payments': {
         Model = Payment;
         query = {};
@@ -489,7 +538,7 @@ async function exportResource(req, res, next) {
       default:
         return res.status(400).json({
           success: false,
-          message: `Unknown export resource: ${resource}. Supported: students, mentors, teams, round1-submissions, round2-submissions, payments, results, contact-messages.`,
+          message: `Unknown export resource: ${resource}. Supported: students, mentors, teams, round1-submissions, round2-submissions, round3-submissions, payments, results, contact-messages.`,
         });
     }
 
@@ -523,7 +572,7 @@ async function exportResource(req, res, next) {
 
       await exportService.generatePdfReport(res, {
         title: reportTitle,
-        subtitle: 'CraffixWeb Technologies in association with SRIT CSE',
+        subtitle: 'Organized by Craffix Web Technologies | Sri Ramakrishna Institute of Technology, Coimbatore',
         filterSummary,
         count: recordsToExport,
         filename: `innovathon-${resource}-${dateStamp}.pdf`,

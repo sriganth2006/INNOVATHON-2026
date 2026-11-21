@@ -190,24 +190,11 @@ const changePasswordValidator = [
     }),
 ];
 
-const mentorLoginValidator = [
-  body('mentorId')
-    .trim()
-    .notEmpty()
-    .withMessage('Mentor ID is required')
-    .matches(/^MEN-\d{4}-\d{3,}$/)
-    .withMessage('Invalid Mentor ID format (expected MEN-2026-XXX)'),
-  body('password')
-    .notEmpty()
-    .withMessage('Password is required'),
-];
-
 module.exports = {
   registerValidator,
   verifyOtpValidator,
   resendOtpValidator,
   loginValidator,
-  mentorLoginValidator,
   forgotPasswordValidator,
   resetPasswordValidator,
   updateProfileValidator,

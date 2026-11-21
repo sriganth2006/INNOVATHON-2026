@@ -16,9 +16,11 @@ const {
   resendMentorCredentials,
   getMentorActivity,
   listTeams,
+  getTeamDetails,
   reassignTeamMentor,
   listSubmissions,
   getAdminSubmissionDetails,
+  downloadAllSubmissions,
   shortlistRound1Teams,
   evaluateRound2Teams,
   manageRound3Finalists,
@@ -60,10 +62,12 @@ router.get('/mentors/:id/activity', mentorIdParamValidator, validate, getMentorA
 
 // Team management
 router.get('/teams', listTeams);
+router.get('/teams/:id', getTeamDetails);
 router.patch('/teams/:id/mentor', reassignTeamMentor);
 
 // Submission management
 router.get('/submissions', listSubmissions);
+router.get('/submissions/download-all', downloadAllSubmissions);
 router.get('/submissions/:submissionId', getAdminSubmissionDetails);
 
 // Round management & Evaluation
