@@ -19,7 +19,9 @@
 | 7 | Results and Email Notifications | COMPLETED | 2026-11-18 |
 | 8 | CSV/PDF Exports and Guidelines | COMPLETED | 2026-11-18 |
 | 9 | Public Pages and Responsive UI | COMPLETED | 2026-11-19 |
-| 10 | Security, Testing and Final Verification | NOT STARTED | — |
+| 10 | Security Hardening & Final Verification | COMPLETED | 2026-11-23 |
+| Post-10 | Navigation Removal, College Details & Prize Pool Redesign | COMPLETED | 2026-11-25 |
+| Post-11 | Homepage Enhancements & Simplified Round 2 Workflow | COMPLETED | 2026-11-26 |
 
 ---
 
@@ -445,6 +447,15 @@
     - Test 31: Round 3 finalist designation & winner assignment: PASSED (status set to Finalist)
     - Test 32: End-to-end database state consistency audit: PASSED (all team, payment, submission, and settings records verified)
     - **Total: 32 / 32 PASSED (100%)**.
+  - **Payment Module Policy Update (November 2026)**:
+    - Implemented new approved payment policy:
+      - One-time registration fee of ₹1,500 charged per team (not per individual student).
+      - Payment strictly required after Round 1 shortlisting and before Round 2 begins.
+      - Once payment is verified, all team members are covered and granted access to Round 2.
+      - Deprecated and removed Round 3 / secondary payment requirements; Round 3 finalists access venue and logistics with zero second payment (`round3PaymentStatus: 'Not Required'`, `round3PaymentAmount: 0`).
+      - Server enforces ₹1,500 snapshot and global duplicate UTR prevention.
+      - Updated Admin Round Management with 4 aggregate metrics cards (`Round 1 Shortlisted`, `Payment Successful`, `Payment Pending`, `Payment Failed`) and updated filter toolbar.
+      - Verified with automated test suite (`backend/tests/phase6_new_payment_rules_verification.js`): All 8 scenarios PASSED (100%).
   - **Phase 5 Regression Suite** (`node tests/phase5_integration_test.js`): PASSED (26/26 tests passed).
   - **Phase 4 Regression Suite** (`node tests/phase4_integration_test.js`): PASSED (61/61 assertions passed).
   - **Phase 3 Regression Suite** (`node tests/phase3_integration_test.js`): PASSED (13/13 tests passed).
@@ -749,7 +760,7 @@
     - Added direct quick workflow cards (Teams Directory, Rounds & Submissions, Rounds & Payments, Results & Announcements).
     - Added official reference section detailing the 4 Challenge Streams and their 25 Problem Tracks with expandable accordion.
   - **3. Application-Wide 4 Official Streams & 25 Problem Tracks Standardized:**
-    - Stream 1: *AI and Intelligent Automation* (7 problem tracks)
+    - Stream 1: *Agentic AI* (7 problem tracks)
     - Stream 2: *Smart Campus and Education* (6 problem tracks)
     - Stream 3: *Business and Industry 4.0* (6 problem tracks)
     - Stream 4: *Social Impact and Sustainability* (6 problem tracks)
@@ -937,6 +948,368 @@
   - **5. Verification & Testing:**
     - Full repository regex audit confirmed 0 remaining occurrences of prohibited joint branding, `CraffixWeb`, `Srinivasa`, or `Anantapur`.
     - Frontend production bundle build (`npm run build`) succeeded in 10.33s with 0 errors.
+
+---
+
+### Special Milestone: Manual UPI Payment System and Admin-Controlled Event Schedule
+- **Status:** COMPLETED
+- **Date:** 2026-11-23
+- **Summary:**
+  - **1. Manual UPI Payment System (₹1,500 One-Time Fee per Team):**
+    - One-time registration fee of ₹1,500 charged per shortlisted team (not per student).
+    - Payment is required after Round 1 shortlisting and before Round 2 begins; once verified, all team members are granted full access to Round 2.
+    - Zero additional payment for Round 2 or Round 3 finalists (`round3PaymentStatus: 'Not Required'`, `round3PaymentAmount: 0`).
+    - Student Payment Page (`PaymentPage.jsx`): Displays ₹1,500 fee, Organiser UPI ID, UPI QR code, copy UPI ID button, dynamic payment instructions, UTR input, screenshot upload, and submit button.
+    - Post-submission "Under Review" state: Displays status badge ("Payment Pending / Under Review"), submitted UTR, submitted date & time, screenshot status ("Uploaded & Stored Securely").
+    - Admin Payment Verification (`AdminRoundManagement.jsx`): Displays Team Name & ID, Team Leader contact details (Name, Email, Mobile), Amount, UTR (with copy button), Screenshot preview modal, Submission date, and Status.
+    - Admin actions: Verify Payment (promotes team to `currentRound = 2`, unlocks Round 2 for all team members) and Reject Payment (mandatory reason modal, allows student resubmission).
+    - Admin Payment Configuration: Allows admin to update UPI ID, QR Code image, and custom Payment Instructions.
+  - **2. Admin-Controlled Event Schedule (Single Source of Truth):**
+    - Configured in `HackathonSettings` (`eventSchedule`) with defaults:
+      - Round 1: December 9, 2026
+      - Round 2: December 16, 2026
+      - Round 3 – Day 1: December 21, 2026
+      - Round 3 – Day 2: December 22, 2026
+    - Admin Settings (`AdminSettings.jsx` Tab 4): 4 date pickers, description inputs, reporting info, and "Save Event Schedule" with live participant preview.
+    - Synchronized with `importantDates`, `round1Deadline`, `round2Deadline`, and `round3Venue.date`.
+    - Student dashboard timeline (`StudentDashboard.jsx`) and Grand Finale logistics (`Round3Info.jsx`) dynamically reflect the configured schedule.
+    - Round 2 submission deadline (`checkRound2OpenAndDeadline`) respects `settings.eventSchedule.round2Date`.
+    - Timezone handling: Enforces `Asia/Kolkata`.
+  - **3. Verification & Testing:**
+    - Full automated verification test suite (`backend/tests/schedule_and_payment_verification.js`): All 13 scenarios PASSED (100%).
+    - Frontend production build (`npm run build` with Vite 6.2.1): Succeeded cleanly in 13.37s with 0 errors.
+
+---
+
+### Special Milestone: Admin Event Schedule Management & Dynamic Submission Window Gating
+- **Status:** COMPLETED
+- **Date:** 2026-11-23
+- **Summary:**
+  - **1. Manual Submission Date & Time Configuration for All Rounds:**
+    - **ROUND 1:** Submission Start Date & Time (`round1StartDate`), Submission End Date & Time (`round1EndDate`).
+    - **ROUND 2:** Submission Start Date & Time (`round2StartDate`), Submission End Date & Time (`round2EndDate`).
+    - **ROUND 3:** Day 1 Event Date (`round3Day1Date`), Day 2 Event Date (`round3Day2Date`), and Reporting Time (`round3ReportingTime`, e.g., `08:30 AM IST`).
+  - **2. Admin Functionality (`AdminSettings.jsx` Tab 4):**
+    - HTML5 `datetime-local` pickers for submission start and end windows (Round 1 & Round 2) and `date` / text pickers for Round 3.
+    - Full flexibility to edit and save dates and times whenever needed for testing full workflows.
+    - Server-side and client-side validation enforcing that End Date & Time is strictly later than Start Date & Time (`round1EndDate > round1StartDate`, `round2EndDate > round2StartDate`, `round3Day2Date >= round3Day1Date`).
+    - Single source of truth: `HackathonSettings.eventSchedule` with backward-compatible aliases (`round1Date` and `round2Date`) and auto-synchronization of `importantDates`, `round1Deadline`, `round2Deadline`, and `round3Venue.reportingTime`.
+    - Live schedule preview bar with colored status badges (`Not Started`, `Open Now`, `Closed`).
+    - Standardized on `Asia/Kolkata` (IST) timezone.
+  - **3. Student Functionality & Real-Time Countdowns:**
+    - Created reusable component `frontend/src/components/common/SubmissionCountdown.jsx` updating every 1000ms.
+    - **Before Opening (`now < startDate`):** Displays Amber badge `"Submission Not Started"`, countdown timer `"Opens in: Xd Xh Xm Xs"`, and start timestamp in IST. Submission buttons disabled with appropriate tooltips.
+    - **During Window (`startDate <= now <= endDate`):** Displays Emerald badge `"Submission Open"`, countdown timer `"Closes in: Xd Xh Xm Xs"`, and deadline timestamp in IST. Eligible students can submit or edit.
+    - **After Closing (`now > endDate`):** Displays Rose badge `"Submission Closed"` and closed deadline timestamp in IST. Submission buttons disabled.
+    - Integrated across `TeamManagement.jsx`, `Round1SubmissionModal.jsx`, `Round2Submission.jsx`, `StudentDashboard.jsx`, and `Round3Info.jsx`.
+  - **4. Backend API Enforcement (`submissionController.js`):**
+    - `checkRound1OpenAndDeadline()`: Enforces start window (`now < start` returns HTTP 400 `"Round 1 submissions have not opened yet. Submissions open on <date> IST."`) and deadline (`now > end` returns HTTP 400 `"Round 1 submission window has closed. The deadline was <date> IST."`).
+    - `checkRound2OpenAndDeadline()`: Enforces start window (`now < start` returns HTTP 400 `"Round 2 submissions have not opened yet. Submissions open on <date> IST."`) and deadline (`now > end` returns HTTP 400 `"Round 2 submission window has closed. The deadline was <date> IST."`).
+    - Non-admin schedule tampering blocked with HTTP 403 Forbidden.
+  - **5. Automated Verification & Production Build:**
+    - Full automated verification test suite (`backend/tests/submission_schedule_gating_test.js`): All 16 tests PASSED (100%).
+    - Manual UPI Payment test suite (`backend/tests/schedule_and_payment_verification.js`): All 13 scenarios PASSED (100%).
+    - Frontend production bundle build (`npm --prefix frontend run build`): Succeeded cleanly in 10.64s with 0 errors.
+
+---
+
+### Special Milestone: Team Membership Lock Based on Round 1 Start Time
+- **Status:** COMPLETED
+- **Date:** 2026-11-23
+- **Summary:**
+  - **1. Automatic Membership Lock Based on Round 1 Start Time:**
+    - Reuses `HackathonSettings.eventSchedule.round1StartDate` in `Asia/Kolkata` as the single source of truth for the lock condition.
+    - Evaluated dynamically at request time (`Date.now() >= new Date(round1StartDate).getTime()`), adapting immediately when admin changes schedule for testing without database migrations.
+  - **2. Behavior Before Round 1 Starts (`now < round1StartDate`):**
+    - Team leaders can add new members (both embedded and user members) up to max capacity (5 members).
+    - Team leaders can remove existing members.
+    - Students can search teams and submit join requests.
+    - Team leaders can review, accept, and reject incoming join requests.
+  - **3. Behavior After Round 1 Starts (`now >= round1StartDate`):**
+    - Automatic team membership lock across all teams.
+    - Adding members is blocked at backend and frontend.
+    - Removing members is blocked at backend and frontend.
+    - Sending new join requests is rejected at backend with HTTP 400 and exact message: `"Team membership is locked because Round 1 submissions have started."`
+    - Accepting pending join requests is rejected inside atomic transaction with HTTP 400 and exact message: `"Team membership is locked because Round 1 submissions have started."`
+    - Updating team domain is rejected with HTTP 400 and exact lock message.
+    - Direct API bypass attempts across all roster modification endpoints are blocked with HTTP 400 and exact message.
+  - **4. Student & Public Frontend UI Integration:**
+    - `TeamManagement.jsx`: Displays amber Lock notification banner (`"Team membership is locked because Round 1 submissions have started."`), disables "Add Member" button and modal, disables "Remove" action buttons with lock tooltip, disables "Accept" button on pending join requests with lock tooltip.
+    - `JoinByLinkPage.jsx`: Checks `isMembershipLocked`, displays lock warning, and disables the join request submission form with lock explanation.
+  - **5. Automated Testing & Production Build:**
+    - Automated verification test suite (`backend/tests/team_membership_lock_test.js`): All 18 tests PASSED (100%).
+    - Regression test suite (`backend/tests/submission_schedule_gating_test.js`): All 16 tests PASSED (100%).
+    - Regression test suite (`backend/tests/schedule_and_payment_verification.js`): All 13 tests PASSED (100%).
+    - Frontend production bundle build (`npm --prefix frontend run build`): Succeeded cleanly with Vite 6.2.1 in 12.35s with 0 errors.---
+
+### Redesign Milestone: Phase 7 — Admin Management Pages Redesign
+- **Status:** COMPLETED
+- **Date:** 2026-11-23
+- **Summary:**
+  - **1. Admin Sidebar & Navigation Architecture (`DashboardLayout.jsx`):**
+    - Integrated `/admin/students` (Students Directory) and `/admin/mentors` (Mentors Management) into `navItems.admin` alongside Overview, Teams, Submissions, Rounds/Payments, Results, Messages, and Settings.
+    - Retained dark slate sidebar theme (`bg-slate-900`) and clean white top-bar (`bg-white border-b border-slate-200`) with active highlighting and mobile responsive drawer.
+  - **2. Student Directory Redesign (`AdminStudents.jsx`):**
+    - Executive header banner with KPI summary ribbon: Total Enrolled Students, Page Students count, Verified count, and Teams count.
+    - Advanced search and filtering bar: Academic Year (Years 1-4), Email Verification status (Verified/Unverified), Team Affiliation (Affiliated/Solo), and Institution text filter.
+    - Refined table with participant avatar initials badges, department/college tagging, color-coded year pills, and verification indicators.
+    - Clean pagination footer with total count display and 44px accessible touch controls.
+  - **3. Mentor Administration Redesign (`AdminMentors.jsx`):**
+    - Executive header banner with KPI ribbon: Total Mentors, Active Mentors, Inactive Mentors, and Total Assigned Teams count.
+    - Auto-generated sequential Mentor ID badges (`MEN-2026-XXX`), email delivery tracking pills (`Delivered`/`Failed`), and one-click account status toggles (`Active`/`Inactive`).
+    - Resend Credentials action button with toast confirmation (maintaining zero-leakage security guarantee).
+    - Modernized "Add New Mentor" modal with 44px touch targets and full validation.
+    - Activity Modal showcasing all allocated teams, stream domains, and current statuses.
+  - **4. Teams Directory & Details Redesign (`AdminTeams.jsx` & `AdminTeamDetails.jsx`):**
+    - Added executive KPI ribbon to `AdminTeams.jsx`: Total Teams, Page count, Mentored Teams count, and Locked Rosters count.
+    - Preserved direct deep-dive navigation to `/admin/teams/:id` on row click.
+    - Reassign Faculty Mentor modal with sequential ID lookup and live verification.
+    - Rich Team Details page displaying Leader profile, Faculty Mentor card, Team Members roster, and Multi-Round lifecycle status cards (Round 1, Round 2, Round 3).
+  - **5. Submissions & Round Management (`AdminSubmissions.jsx` & `AdminRoundManagement.jsx`):**
+    - Preserved multi-round tabs (Round 1 Abstract, Round 2 Implementation, Round 3 Final), individual document download, and bulk ZIP download.
+    - Round 1 shortlisting workflow, payment verification audit queue (UTR search, duplicate check, screenshot modal preview, approve/reject with mandatory reason), Round 2 evaluations, and Round 3 finalist awards.
+  - **6. Results Email Center, Contact Inquiries & Settings (`AdminEmailCenter.jsx`, `AdminContactMessages.jsx`, `AdminSettings.jsx`):**
+    - Added KPI metric ribbon to `AdminContactMessages.jsx` (Total Inquiries, New, Read, Replied).
+    - Results publication center with pre-flight evaluation preview, email dispatch controls, and delivery logs.
+    - Comprehensive settings center (PDF & Reports, Submission & Payment rules, Event Identity, Schedule in IST, Guidelines & FAQs, Domains & Contact).
+  - **7. Verification & Production Build:**
+    - Frontend production bundle build (`npm --prefix frontend run build`): Succeeded cleanly with Vite 6.2.1 in 14.30s with 0 errors.
+    - Navigation & guard regression test suite (`backend/tests/student_navigation_test.js`): All 32 tests PASSED (100%).
+
+---
+
+### Frontend Redesign Phase 8 — Mobile Responsiveness & Final Polish
+- **Status:** COMPLETED
+- **Date:** 2026-11-23
+- **Summary:**
+  - **1. Scope & Roadmap Separation:**
+    - Completed Frontend Redesign Phase 8 (Mobile Responsiveness & Final Polish) per the frontend redesign roadmap, explicitly distinct from Master Project Phase 8 (Admin CSV/PDF Exports & Reports), which was already completed in Phase 8.
+    - Zero backend changes introduced; authentication, authorization, role guards, IST event scheduling, ₹1,500 registration fee, and payment/submission workflows strictly preserved.
+  - **2. Viewports Audited:**
+    - Small mobile: 360px & 375px
+    - Standard mobile: 390px & 430px
+    - Tablet portrait: 768px
+    - Tablet landscape / small desktop: 1024px & 1280px
+    - Standard & Large desktop: 1440px & 1920px
+  - **3. Responsive Improvements & Visual Polish Implemented:**
+    - **Minimum Touch Targets (44×44px)**:
+      - `DashboardLayout.jsx`: Expanded mobile drawer toggle button and drawer close button to `w-11 h-11` (44×44px) with accessible `aria-label` attributes. Upgraded sidebar navigation items and sign-out buttons with `min-h-[44px]`.
+      - `StudentDashboard.jsx`: Added accessible header close buttons (`w-9 h-9 flex items-center justify-center rounded-xl`) to the Edit Profile and Change Password modals. Enforced `min-h-[44px]` on all modal form inputs and action buttons.
+      - `Round1SubmissionModal.jsx`: Upgraded header close button to `w-9 h-9 flex items-center justify-center rounded-xl` with `aria-label="Close modal"`. Enforced `min-h-[44px]` on modal action buttons.
+      - `LoginPage.jsx`: Enforced `min-h-[44px]` and `rounded-xl` across student/admin/mentor email/password inputs and sign-in submit buttons.
+      - `ApplyPage.jsx`: Enforced `min-h-[44px]` across all student registration form inputs (full name, email, mobile, academic year, institution, department, passwords), 6-digit OTP code entry (`min-h-[56px]`), and OTP verify/resend buttons.
+      - `ContactPage.jsx`: Enforced `min-h-[44px]` across name, email, subject inputs and message submit button.
+    - **Table & Content Overflow Protection**:
+      - Verified table wrapper styling: all tables across Admin (`AdminTeams`, `AdminStudents`, `AdminMentors`, `AdminSubmissions`, `AdminRoundManagement`, `AdminContactMessages`) and Student (`TeamManagement`, `StudentSubmissionsPage`) are wrapped in `overflow-x-auto` to eliminate page-level horizontal scroll on small viewports.
+    - **Modal & Drawer Usability**:
+      - Both `StudentLayout.jsx` and `DashboardLayout.jsx` utilize high-contrast backdrop blur overlays (`fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm`) that automatically dismiss drawers upon tapping the backdrop or navigating.
+      - All modals support clean dismiss mechanisms and auto-scroll handling.
+  - **4. Verification & Testing:**
+    - Frontend production bundle build (`npm --prefix frontend run build`): Succeeded cleanly with Vite 6.2.1 in 11.17s with 0 errors.
+    - Full navigation, guard & role regression suite (`backend/tests/student_navigation_test.js`): All 32 tests PASSED (100%).
+
+---
+
+### Milestone: Complete Removal of the Mentor Account System
+- **Status:** COMPLETED
+- **Date:** 2026-11-23
+- **Summary:**
+  - **1. Business Rule Evolution**:
+    - Discontinued dedicated Mentor Portal, Mentor account creation, and login mechanisms per confirmed business requirements.
+    - Reduced system authentication to strictly two roles: Student and Admin.
+    - Faculty mentor information (`mentorName`, `mentorPhone`, `mentorEmail`, `mentorDepartment`) transitioned to direct team-associated information.
+  - **2. Safe Migration & Backfill**:
+    - Executed `backend/scripts/migrate_mentor_system.js`. Created pre-migration JSON snapshot in `backend/backups/`.
+    - Zero historical records deleted; `mentors` collection preserved in MongoDB for archival; `mentorFeedback` preserved on historical submissions.
+  - **3. Backend Model, Validator & Controller Updates**:
+    - `Team.js`: Enforced `mentorName`, `mentorEmail`, `mentorPhone`, and `mentorDepartment` as primary fields; preserved `mentor` ObjectId for backwards compatibility.
+    - `teamValidators.js`: Mandated all 4 mentor fields on team creation; created `updateTeamMentorValidator`.
+    - `teamController.js`: Added `PUT /api/teams/mentor` for Team Leaders to update mentor information prior to submission lock.
+    - `adminController.js`: Added direct mentor details updates via `PATCH /api/admin/teams/:id/mentor`.
+    - `submissionController.js`: Replaced Mentor account document checks with team mentor details validation.
+    - `exportController.js`: Team CSV and PDF exports include Mentor Name, Phone, Email, and Department.
+    - `authMiddleware.js`: Blocked mentor role with HTTP 403; removed `requirePasswordChanged` gate.
+    - `app.js`: Unmounted `/api/mentor`.
+  - **4. Frontend Updates**:
+    - `TeamManagement.jsx`: Mandated all 4 mentor fields on team creation; displayed complete mentor card; added leader edit modal before lock.
+    - `AdminTeams.jsx`: Displays mentor details in directory; added "Edit Faculty Mentor Details" modal.
+    - `AdminTeamDetails.jsx`: Displays complete Faculty Mentor details (Name, Phone, Email, Department).
+    - `AdminOverview.jsx`: Replaced Mentors KPI with Mentored Teams linking to `/admin/teams`.
+    - `App.jsx` & `DashboardLayout.jsx`: Redirects `/admin/mentors` to `/admin/teams`; removed Mentors sidebar menu item.
+    - Decommissioned and removed `frontend/src/pages/mentor/` directory and `frontend/src/services/mentorService.js`.
+  - **5. Verification & Testing**:
+    - `backend/tests/mentor_removal_verification_test.js`: All 22 tests PASSED (100%).
+    - `backend/tests/student_navigation_test.js`: All 32 tests PASSED (100%).
+    - Frontend production bundle build (`npm --prefix frontend run build`): Succeeded in 11.18s with 0 errors.
+
+---
+
+### Phase 10: Security Hardening & Final Verification
+- **Status:** COMPLETED
+- **Date:** 2026-11-23
+- **Summary:**
+  - **1. Pre-Phase Database Connectivity & Integrity Audit**:
+    - Connected live to MongoDB Atlas (`innovathon2026`). Read-only audit confirmed 0 broken references, 1 verified student, 1 admin, 0 teams, 0 submissions, 0 payments, historical `mentors` collection preserved.
+  - **2. Security Hardening & Vulnerability Remediation**:
+    - **NoSQL Injection & Object Sanitization**: Created `backend/src/middleware/sanitizeMiddleware.js` (`sanitizeInput`), mounted immediately after body parsers in `app.js`. Strips all keys starting with `$` (MongoDB operator injection) and keys containing `.` (prototype/path traversal) across `req.body`, `req.query`, and `req.params`.
+    - **ReDoS & Regex Injection Protection**: Created `escapeRegex` utility; hardened search queries in `adminController.js` and `contactController.js` to escape user input before compilation into MongoDB `$regex`.
+    - **Security Headers & CORS**: Verified Helmet (`X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy`, `X-Frame-Options`) and origin whitelist protecting API against untrusted cross-origin requests.
+    - **Rate Limiting**: Verified brute-force protection across authentication (`authLimiter`), OTP verification (`otpLimiter`), and public contact form (`contactLimiter`).
+    - **Password & Token Security**: Enforced bcrypt cost factor 12; `passwordHash` hidden by default (`select: false`); JWT 7d expiration; immediate session invalidation on password change (`passwordChangedAt`).
+    - **Role Boundary Isolation**: Strictly enforced 2-role system (Student and Admin). Decommissioned Mentor role blocked with HTTP 403 at `protect` middleware. Student access to `/api/admin/*` strictly blocked with HTTP 403.
+    - **File Upload & Path Traversal Security**: Magic bytes verification for PDF (`%PDF-`), images (PNG, JPEG, WEBP), and documents (DOCX, PPTX, ZIP). Enforced `resolveContainedFilePath` to strictly reject directory separators, null bytes, and path traversal (`../`).
+    - **Credential Hygiene**: Verified `.gitignore` covers `.env`, `.env.*`, `uploads/*`, `backups/`, and `dist/`. No secrets or credentials committed.
+  - **3. Frontend Build Optimization**:
+    - Optimized bundle chunking in `frontend/vite.config.js` (`vendor-react`, `vendor-icons`, `vendor-net`).
+    - Production build executed cleanly with Vite 6.2.1: 2,258 modules transformed, 0 errors, 0 warnings.
+  - **4. Comprehensive Automated Test Execution**:
+    - `phase10_security_verification_test.js`: 38 / 38 PASSED (100%).
+    - `mentor_removal_verification_test.js`: 22 / 22 PASSED (100%).
+    - `student_navigation_test.js`: 32 / 32 PASSED (100%).
+    - Total: 92 / 92 automated tests executed and passing (100%).
+  - **5. Final Verification Report**:
+    - Created detailed artifact report: `docs/PHASE_10_FINAL_VERIFICATION_REPORT.md`.
+
+---
+
+### Milestone: Complete Premium UI/UX Redesign & Universal Form Input Legibility Fix
+- **Status:** COMPLETED
+- **Date:** 2026-11-23
+- **Summary:**
+  - **1. Universal Form Input Text Legibility Resolution**:
+    - **Root Cause Identified**: Tailwind CSS Preflight (`@tailwind base`) resets all form controls (`input`, `textarea`, `select`) to `color: inherit`. When parent wrappers such as `StudentLayout.jsx` defined `text-slate-100`, inputs rendered within white/light cards inherited light-colored text on light backgrounds, rendering user typed text invisible unless highlighted with `Ctrl+A`.
+    - **Universal CSS Rule Enforced (`frontend/src/index.css`)**:
+      ```css
+      input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="range"]):not([type="color"]),
+      textarea,
+      select {
+        background-color: #FFFFFF !important;
+        color: #0F172A !important;
+        caret-color: #0284C7 !important;
+      }
+      ```
+    - **Browser Autofill Protection**: Overrode WebKit autofill styling to ensure browser auto-fill never resets inputs to white-on-white text:
+      `-webkit-text-fill-color: #0F172A !important; -webkit-box-shadow: 0 0 0px 1000px #FFFFFF inset !important;`
+    - **Container Styling**: Updated `StudentLayout.jsx`, `DashboardLayout.jsx`, and `PublicLayout.jsx` wrappers to use base `text-slate-900` with clean high-contrast card styling (`bg-white border-slate-200 text-slate-900 focus:ring-sky-500`).
+  - **2. Modern, Minimal Sky Blue & White Brand System**:
+    - Redesigned the entire web application to use the official brand colours:
+      - Primary Sky Blue: `#38BDF8` (`sky-400` / `sky-500`)
+      - Primary Dark Blue: `#0284C7` (`sky-600`)
+      - Light Blue Tint: `#E0F2FE` (`sky-100` / `sky-50`)
+      - Background: `#F8FCFF`
+      - Card Background: `#FFFFFF`
+      - High-Contrast Text: `#0F172A` (deep slate-900)
+    - Updated `frontend/tailwind.config.js` with `brand.*` design token system and gentle floating keyframes (`float`, `float-slow`, `fadeIn`).
+  - **3. Portal & Public Page Modernization**:
+    - **Public Website (`Navbar.jsx`, `HomePage.jsx`, `LoginPage.jsx`, `ApplyPage.jsx`, `AboutPage.jsx`, `GuidelinesPage.jsx`, `FaqPage.jsx`, `ContactPage.jsx`, `ResultsPage.jsx`)**: Minimal light backdrop (`bg-white/95 backdrop-blur-md border-b border-slate-200`), sky blue branding badges, modern white stat cards, clean roadmap cards, domain tracks, and FAQ accordions.
+    - **Student Portal (`StudentLayout.jsx`, `StudentDashboard.jsx`, `TeamManagement.jsx`, `StudentTeamPage.jsx`, `StudentProfilePage.jsx`, `StudentSubmissionsPage.jsx`, `Round1SubmissionModal.jsx`, `Round2Submission.jsx`, `Round3Info.jsx`, `PaymentPage.jsx`, `StudentSchedulePage.jsx`, `StudentAnnouncementsPage.jsx`)**:
+      - Preserved top public navigation header with Craffix Web Technologies branding, navigation to public pages, profile pill, and sign-out button.
+      - Preserved left sidebar (`w-64 bg-white border-r border-slate-200`) with high-contrast Sky Blue active highlighting (`bg-sky-500 text-white font-bold shadow-md shadow-sky-500/25`) and `₹1,500` payment badge.
+      - High-contrast inputs across all modals: Edit Faculty Mentor modal, Add Member modal, Create Team modal, Profile and Password update forms, Submission modals, and Payment reference inputs.
+    - **Admin Portal (`DashboardLayout.jsx`, `AdminTeams.jsx`, `AdminStudents.jsx`, `AdminSubmissions.jsx`, `AdminTeamDetails.jsx`, `AdminContactMessages.jsx`, `AdminRound1.jsx`, `AdminEmailCenter.jsx`, `AdminRoundManagement.jsx`, `AdminDashboard.jsx`)**:
+      - Clean Sky Blue & White theme, responsive tables, white metric cards, high-contrast modal forms.
+    - **Public Results Portal (`/results`)**: Accessible without login outside protected layouts, utilizing public navbar and sky blue leaderboard styling.
+  - **4. Verification & Testing**:
+    - `npm --prefix frontend run build`: PASSED (Vite 6.2.1, 2,258 modules transformed, 0 errors, 8.85s).
+    - `backend/tests/student_navigation_test.js`: All 33 PASSED (100%).
+    - `backend/tests/mentor_removal_verification_test.js`: All 22 PASSED (100%).
+
+---
+
+### Milestone: Complete Application UI/UX Transformation Using Taste Design Skill (Taste 2.5.1 Dark Tech System)
+- **Status:** COMPLETED
+- **Date:** 2026-11-24
+- **Summary:**
+  - **1. Taste Design Skill Integration (`design-taste-frontend` 2.5.1)**:
+    - Loaded and adhered strictly to the globally installed Taste UI/UX design skill instructions and reference principles.
+    - Adopted the Dark Tech System: Midnight Navy base (`#0A0F1D`), Dark Slate surface (`#151E34`, `#0F172A`, `#1E293B`), Electric Cyan (`#22D3EE`), and Sky Blue (`#38BDF8`, `#0EA5E9`).
+    - **Strict Non-Negotiable Enforcement: ZERO pure-white backgrounds, white cards, white modals, or white panels anywhere across the application.**
+  - **2. Full Transformation of All Portals**:
+    - **Public Website (100% Dark Tech)**: `PublicLayout.jsx`, `Navbar.jsx`, `MobileDrawer.jsx`, `Footer.jsx`, `CountdownTimer.jsx`, `HomePage.jsx` (with gentle jiggle heading & floating domain cards), `AboutPage.jsx`, `GuidelinesPage.jsx`, `FaqPage.jsx`, `ContactPage.jsx`, `LoginPage.jsx`, `ApplyPage.jsx`, `ForgotPasswordPage.jsx`, and `ResultsPage.jsx` (`/results` fully accessible without login).
+    - **Student Portal (100% Dark Tech)**: `StudentLayout.jsx` (Midnight Navy root, dark public top navigation header, `w-64` dark sidebar `#0F172A`, cyan active indicator), `StudentDashboard.jsx`, `StudentTeamPage.jsx`, `TeamManagement.jsx`, `Round1SubmissionModal.jsx`, `Round2Submission.jsx`, `Round3Info.jsx`, `PaymentPage.jsx`, `StudentSchedulePage.jsx`, `StudentAnnouncementsPage.jsx`, `StudentProfilePage.jsx`, and `StudentSubmissionsPage.jsx`.
+    - **Admin Portal (100% Dark Tech)**: `DashboardLayout.jsx`, `AdminDashboard.jsx`, `AdminOverview.jsx` (KPI cards, domain participation chart, collegiate chart, recent activity tables, 4 challenge streams accordion), `AdminTeams.jsx`, `AdminTeamDetails.jsx`, `AdminStudents.jsx`, `AdminSubmissions.jsx`, `AdminRound1.jsx`, `AdminRoundManagement.jsx`, `AdminEmailCenter.jsx`, `AdminContactMessages.jsx`, and `AdminSettings.jsx`.
+  - **3. Form Input Text Visibility Permanent Solution**:
+    - Dark tech input grounds (`#0A0F1D` / `#151E34`), high-contrast crisp text (`#F8FAFC` / `text-white`), electric cyan focus rings, and custom `-webkit-box-shadow` autofill overrides in `frontend/src/index.css`.
+  - **4. Animations & Page Transitions**:
+    - Integrated `<PageTransition>` wrapper across all routes.
+    - Preserved gentle heading jiggle on `INNOVATHON 2026` hero text and staggered floating domain cards (`animate-float-1` to `animate-float-4`).
+  - **5. Integrity & Preservation**:
+    - 100% preserved all business logic, MongoDB database records, backend controllers/routes, authentication guards, payment verification, and submission workflows.
+  - **6. Verification & Automated Test Suite Results**:
+    - `npm --prefix frontend run build`: **PASSED** (Vite 6.2.1, 2,259 modules transformed, 0 errors, built in 13.01s).
+    - `student_navigation_test.js`: **33 / 33 PASSED (100%)**.
+    - `mentor_removal_verification_test.js`: **22 / 22 PASSED (100%)**.
+
+---
+
+### Milestone: Shortlisting Emails, Registration Constraints & Fixed Portal Navigation
+- **Status:** COMPLETED
+- **Date:** 2026-11-24
+- **Summary:**
+  - **1. Shortlisting & Non-Selection Automated Email Notification System**:
+    - Implemented `dispatchEvaluationEmails` in `backend/src/services/emailService.js` and integrated with `shortlistRound1Teams` and `evaluateRound2Teams` in `backend/src/controllers/adminController.js`.
+    - Automated triggering upon official selection or non-selection.
+    - Sends directly to the team leader's registered email address.
+    - Branded Taste Dark Tech HTML & plain text templates:
+      - Selected: Enthusiastic congratulations, team details, domain, fee & payment next steps.
+      - Not Selected: Polite and considerate appreciation, encouraging innovation feedback, no false certificate promises.
+    - Duplicate prevention & idempotency: Uses unique `deliveryKey` based on `${batchId}:${teamId}:${recipientEmail}:${templateType}`. Only sends on actual status transition and avoids re-sending on repeated admin saves.
+    - Fault-tolerant execution: Handled outside transactions so email transport errors never fail or revert database selection records.
+  - **2. Login Page — Back to Home Button**:
+    - Added clearly visible `← Back to Home` button linking to `/` on desktop and mobile in `frontend/src/pages/public/LoginPage.jsx`.
+  - **3. Student Year Restriction (1st–3rd Year Only)**:
+    - Updated backend validation: `authValidators.js` (`registerValidator`, `updateProfileValidator`) and `teamValidators.js` (`addMemberValidator`) strictly enforce `year: { min: 1, max: 3 }`.
+    - Updated frontend forms: `ApplyPage.jsx` and `StudentProfilePage.jsx` restrict selection to 1st Year, 2nd Year, and 3rd Year only.
+    - Preserved existing database records.
+  - **4. Homepage Competition Description**:
+    - Removed all wording suggesting limitation to "Top 50 Colleges" in `frontend/src/pages/public/HomePage.jsx`.
+    - Replaced with clear designation as an **Inter-College Competition**.
+  - **5. Team Size Restriction (Maximum 4 Students: 1 Leader + up to 3 Members)**:
+    - Enforced on backend: `teamController.js` (`createTeam`, `addMember`, `sendJoinRequest`, `respondJoinRequest`) and `teamValidators.js` (`createTeamValidator`) restrict additional members to max 3 (total 4).
+    - Concurrent atomic safety: Implemented atomic checks in `Team.findOneAndUpdate` to prevent race conditions during concurrent join approvals.
+    - Frontend: `TeamManagement.jsx` capacity indicator updated to `/ 4 Members`, member addition disabled at 4, and alert notices reflect 1 Leader + up to 3 Members. Existing team records preserved without deleting members.
+  - **6. Student Portal & Admin Portal Fixed Sidebar & Independent Scrolling**:
+    - `StudentLayout.jsx`: Top public navbar stays in place, `w-64` sidebar stays fixed occupying full viewport height with Sign Out anchored at bottom, and only the main content area of the current page scrolls (`overflow-y-auto`). Double scrollbars eliminated.
+    - `DashboardLayout.jsx`: Admin sidebar fixed at full height with bottom-anchored Sign Out, and only the main content view container scrolls independently.
+  - **7. Verification & Automated Test Suite Results**:
+    - `npm --prefix frontend run build`: **PASSED** (Vite 6.2.1, 2,259 modules transformed, 0 errors, 10.70s).
+    - `backend/tests/shortlisting_and_constraints_test.js`: **17 / 17 PASSED (100%)**.
+    - `backend/tests/student_navigation_test.js`: **33 / 33 PASSED (100%)**.
+    - `backend/tests/mentor_removal_verification_test.js`: **22 / 22 PASSED (100%)**.
+
+### Post-11: Homepage Enhancements & Simplified Round 2 Workflow
+- **Status:** COMPLETED
+- **Date:** 2026-11-26
+- **Completed Requirements:**
+  - **1. Homepage Navigation (Login Button)**:
+    - Added high-contrast Login button at the top-right corner of public header on `HomePage.jsx`.
+    - Styled with cyan/blue gradient consistent with Taste dark navy design system.
+    - Preserved branding and logo on the left; verified responsive layout on desktop and mobile.
+  - **2. Organization Section**:
+    - Introduced clean organization strip between header and hero heading.
+    - Displays TEKACE Association (Student Association), SRIT CSE (Department of Computer Science), and Craffixweb Technologies (Industry Partner).
+    - Styled with subtle borders, cyan accents, and dark navy container `#151E34` without white backgrounds.
+  - **3. Simplified Round 2 Payment & Submission Workflow**:
+    - Team shortlisted in Round 1 becomes eligible for Round 2; non-shortlisted teams are locked out (403 Forbidden).
+    - Team leader submits both the Round 2 Technical Proposal PDF (max 25MB) and Payment Proof Screenshot (max 5MB) together on `/student/round2`.
+    - Multer middleware `uploadRound2WithPayment` automatically stores proposal PDF in `uploads/submissions/round2` and screenshot in `uploads/payments`.
+    - Magic bytes validation verifies PDF header (`%PDF-`) and image signatures (`PNG`, `JPEG`, `WEBP`).
+    - Atomically persists `Submission` and `Payment` documents marked with status `'Submitted'` and sets `team.paymentStatus = 'Submitted'`.
+  - **4. Admin Portal — Round 2 Unified Evaluation**:
+    - In Tab 3 of `AdminRoundManagement.jsx`, admin inspects BOTH files simultaneously (Proposal PDF preview/download and Payment screenshot preview/download).
+    - Displays full team metadata (team name, code, domain), leader details (name, email, mobile, college), payment amount (₹1,500), payment status, and submission timestamp.
+    - Removed blocker that previously disabled advancement if payment was not verified in advance.
+    - Shortlist Action: advances team to Round 3 / Grand Finale (`currentRound = 3`, `status = 'Finalist'`), automatically marks payment as verified (`status = 'Verified'`), updates `RoundResult`, and dispatches email/in-app notifications.
+    - Reject Action: prompts for optional rejection reason / feedback modal, marks team `'Not Selected'`, records feedback in database, and notifies student.
+  - **5. Automatic Refresh & Live Synchronization**:
+    - Implemented background polling (8 seconds) and window focus listeners across `StudentSubmissionsPage.jsx`, `Round2Submission.jsx`, and `AdminRoundManagement.jsx`.
+    - Optimistic UI updates on admin actions ensure instantaneous feedback without manual page reloads.
+    - Email deduplication guaranteed by `EmailDeliveryLog` unique compound index.
+  - **6. Verification & Automated Test Suite Results**:
+    - `npm --prefix frontend run build`: **PASSED** (0 errors, 13.11s).
+    - `backend/tests/round2_workflow_verification_test.js`: **12 / 12 PASSED (100%)**.
+
+
 
 
 

@@ -19,6 +19,7 @@ const {
   editRound2,
   getMyTeamRound2Submission,
   streamDocumentFile,
+  streamSubmissionScreenshot,
 } = require('../controllers/submissionController');
 
 const {
@@ -29,18 +30,26 @@ const { round2SubmissionValidator } = require('../validators/paymentValidators')
 
 const {
   uploadConceptDocument,
-  uploadRound2Document,
+  uploadRound2WithPayment,
 } = require('../middleware/uploadMiddleware');
 const { validate } = require('../middleware/validateMiddleware');
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 
-// Document streaming: accessible to Team Members, Assigned Mentor, and Admin
+// Document & Screenshot streaming: accessible to Team Members, Assigned Mentor, and Admin
 router.get(
   '/:submissionId/document',
   protect,
   submissionIdParamValidator,
   validate,
   streamDocumentFile
+);
+
+router.get(
+  '/:submissionId/screenshot',
+  protect,
+  submissionIdParamValidator,
+  validate,
+  streamSubmissionScreenshot
 );
 
 // Student protected routes
@@ -53,7 +62,7 @@ router.put('/round1', uploadConceptDocument, conceptSubmissionValidator, validat
 
 // ── Round 2 Routes ────────────────────────────────────────────────────────────
 router.get('/round2/my-team', getMyTeamRound2Submission);
-router.post('/round2', uploadRound2Document, round2SubmissionValidator, validate, submitRound2);
-router.put('/round2', uploadRound2Document, editRound2);
+router.post('/round2', uploadRound2WithPayment, round2SubmissionValidator, validate, submitRound2);
+router.put('/round2', uploadRound2WithPayment, editRound2);
 
 module.exports = router;

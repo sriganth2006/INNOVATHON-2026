@@ -10,6 +10,7 @@ const HackathonSettings = require('../models/HackathonSettings');
 const { sendMail } = require('../config/mailer');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
+const { escapeRegex } = require('../middleware/sanitizeMiddleware');
 
 /**
  * @desc    Submit public contact inquiry
@@ -94,7 +95,7 @@ const listContactMessages = asyncHandler(async (req, res) => {
   }
 
   if (search) {
-    const term = search.trim();
+    const term = escapeRegex(search.trim());
     filter.$or = [
       { name: { $regex: term, $options: 'i' } },
       { email: { $regex: term, $options: 'i' } },

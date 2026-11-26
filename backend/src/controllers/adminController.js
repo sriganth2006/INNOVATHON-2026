@@ -18,6 +18,7 @@ const Payment = require('../models/Payment');
 const RoundResult = require('../models/RoundResult');
 const HackathonSettings = require('../models/HackathonSettings');
 const EmailDeliveryLog = require('../models/EmailDeliveryLog');
+const emailService = require('../services/emailService');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
 const { runInTransaction } = require('../utils/transactionHelper');
@@ -32,6 +33,17 @@ const {
   resolveContainedFilePath,
   sanitizeDownloadFilename,
 } = require('../utils/fileSecurity');
+const { escapeRegex } = require('../middleware/sanitizeMiddleware');
+
+// ── In-Memory Overview Stats Cache (15s TTL for ultra-fast dashboard transitions) ──
+let cachedOverviewData = null;
+let cachedOverviewTime = 0;
+const OVERVIEW_CACHE_TTL_MS = 15 * 1000;
+
+function invalidateOverviewCache() {
+  cachedOverviewData = null;
+  cachedOverviewTime = 0;
+}
 
 /**
  * @desc    Get dashboard overview statistics and aggregations
@@ -39,20 +51,22 @@ const {
  * @access  Auth (Admin)
  */
 const getOverviewStats = asyncHandler(async (req, res) => {
+  if (cachedOverviewData && Date.now() - cachedOverviewTime < OVERVIEW_CACHE_TTL_MS) {
+    return sendSuccess(res, 'Overview statistics retrieved.', cachedOverviewData);
+  }
+
   const [
     totalStudents,
     verifiedStudents,
     totalTeams,
-    totalMentors,
-    activeMentors,
+    teamsWithMentors,
     collegeDistribution,
     domainDistribution,
   ] = await Promise.all([
     User.countDocuments({ role: 'student' }),
     User.countDocuments({ role: 'student', isVerified: true }),
     Team.countDocuments(),
-    Mentor.countDocuments(),
-    Mentor.countDocuments({ isActive: true }),
+    Team.countDocuments({ mentorName: { $exists: true, $ne: '' } }),
     User.aggregate([
       { $match: { role: 'student', college: { $ne: null, $ne: '' } } },
       { $group: { _id: '$college', count: { $sum: 1 } } },
@@ -66,14 +80,14 @@ const getOverviewStats = asyncHandler(async (req, res) => {
     ]),
   ]);
 
-  return sendSuccess(res, 'Overview statistics retrieved.', {
+  const overviewPayload = {
     totalTeams,
     totals: {
       students: totalStudents,
       verifiedStudents,
       teams: totalTeams,
-      mentors: totalMentors,
-      activeMentors,
+      mentors: teamsWithMentors,
+      activeMentors: teamsWithMentors,
     },
     collegeDistribution: collegeDistribution.map((item) => ({
       college: item._id,
@@ -83,7 +97,12 @@ const getOverviewStats = asyncHandler(async (req, res) => {
       domain: item._id,
       count: item.count,
     })),
-  });
+  };
+
+  cachedOverviewData = overviewPayload;
+  cachedOverviewTime = Date.now();
+
+  return sendSuccess(res, 'Overview statistics retrieved.', overviewPayload);
 });
 
 /**
@@ -99,7 +118,7 @@ const listStudents = asyncHandler(async (req, res) => {
   const query = { role: 'student' };
 
   if (req.query.search) {
-    const s = req.query.search.trim();
+    const s = escapeRegex(req.query.search.trim());
     query.$or = [
       { fullName: { $regex: s, $options: 'i' } },
       { email: { $regex: s, $options: 'i' } },
@@ -108,11 +127,11 @@ const listStudents = asyncHandler(async (req, res) => {
   }
 
   if (req.query.college) {
-    query.college = { $regex: req.query.college.trim(), $options: 'i' };
+    query.college = { $regex: escapeRegex(req.query.college.trim()), $options: 'i' };
   }
 
   if (req.query.department) {
-    query.department = { $regex: req.query.department.trim(), $options: 'i' };
+    query.department = { $regex: escapeRegex(req.query.department.trim()), $options: 'i' };
   }
 
   if (req.query.year) {
@@ -266,7 +285,7 @@ const createMentor = asyncHandler(async (req, res) => {
  * @access  Auth (Admin)
  */
 const listMentors = asyncHandler(async (req, res) => {
-  const search = req.query.search ? req.query.search.trim() : '';
+  const search = req.query.search ? escapeRegex(req.query.search.trim()) : '';
 
   const matchQuery = {};
   if (search) {
@@ -480,7 +499,7 @@ const listTeams = asyncHandler(async (req, res) => {
   const query = {};
 
   if (req.query.search) {
-    const s = req.query.search.trim();
+    const s = escapeRegex(req.query.search.trim());
     query.$or = [
       { teamName: { $regex: s, $options: 'i' } },
       { teamId: { $regex: s, $options: 'i' } },
@@ -488,11 +507,11 @@ const listTeams = asyncHandler(async (req, res) => {
   }
 
   if (req.query.domain) {
-    query.domain = { $regex: req.query.domain.trim(), $options: 'i' };
+    query.domain = { $regex: escapeRegex(req.query.domain.trim()), $options: 'i' };
   }
 
   if (req.query.college) {
-    query.college = { $regex: req.query.college.trim(), $options: 'i' };
+    query.college = { $regex: escapeRegex(req.query.college.trim()), $options: 'i' };
   }
 
   if (req.query.status) {
@@ -519,38 +538,44 @@ const listTeams = asyncHandler(async (req, res) => {
 });
 
 /**
- * @desc    Admin reassigns mentor to a team
+ * @desc    Admin updates mentor details for a team
  * @route   PATCH /api/admin/teams/:id/mentor
  * @access  Auth (Admin)
  */
 const reassignTeamMentor = asyncHandler(async (req, res) => {
-  const { mentorId } = req.body;
+  const { mentorName, mentorEmail, mentorPhone, mentorDepartment, mentorCollege, mentorId } = req.body;
   const team = await Team.findById(req.params.id);
 
   if (!team) {
     return sendError(res, 'Team not found.', null, 404);
   }
 
-  // Find active mentor by mentorId or ObjectId
-  const query = { isActive: true };
-  if (mongoose.Types.ObjectId.isValid(mentorId)) {
-    query.$or = [{ mentorId: (mentorId || '').trim().toUpperCase() }, { _id: mentorId }];
-  } else {
-    query.mentorId = (mentorId || '').trim().toUpperCase();
+  if (mentorName) team.mentorName = mentorName.trim();
+  if (mentorEmail) team.mentorEmail = mentorEmail.trim().toLowerCase();
+  if (mentorPhone) team.mentorPhone = mentorPhone.trim();
+  if (mentorDepartment) team.mentorDepartment = mentorDepartment.trim();
+  if (mentorCollege !== undefined) team.mentorCollege = mentorCollege.trim();
+
+  // Legacy fallback if mentorId provided and no direct mentorName
+  if (mentorId && !mentorName) {
+    const query = {};
+    if (mongoose.Types.ObjectId.isValid(mentorId)) {
+      query.$or = [{ mentorId: (mentorId || '').trim().toUpperCase() }, { _id: mentorId }];
+    } else {
+      query.mentorId = (mentorId || '').trim().toUpperCase();
+    }
+    const legacyMentor = await Mentor.findOne(query);
+    if (legacyMentor) {
+      team.mentorName = legacyMentor.fullName;
+      team.mentorEmail = legacyMentor.email;
+      team.mentorPhone = legacyMentor.mobile || legacyMentor.phone;
+      team.mentorDepartment = legacyMentor.department;
+    }
   }
 
-  const mentor = await Mentor.findOne(query);
-  if (!mentor) {
-    return sendError(res, 'Active mentor not found with the provided Mentor ID.', null, 404);
-  }
-
-  team.mentor = mentor._id;
   await team.save();
 
-  const populated = await Team.findById(team._id)
-    .populate('mentor', 'mentorId fullName email department');
-
-  return sendSuccess(res, 'Team mentor reassigned successfully.', { team: populated });
+  return sendSuccess(res, 'Team mentor details updated successfully.', { team });
 });
 
 /**
@@ -631,7 +656,7 @@ const listSubmissions = asyncHandler(async (req, res) => {
     Submission.find(query)
       .populate({
         path: 'team',
-        select: 'teamId teamName domain college leader members mentor mentorName mentorEmail mentorPhone mentorDepartment teamMembers isLocked status paymentAmount paymentStatus round3PaymentAmount round3PaymentStatus currentRound',
+        select: 'teamId teamName domain college leader members mentor mentorName mentorEmail mentorPhone mentorDepartment teamMembers isLocked status paymentAmount paymentStatus round3PaymentAmount round3PaymentStatus currentRound award',
         populate: [
           { path: 'leader', select: 'fullName email mobile college' },
           { path: 'mentor', select: 'mentorId fullName department designation' },
@@ -645,8 +670,23 @@ const listSubmissions = asyncHandler(async (req, res) => {
     Submission.countDocuments(query),
   ]);
 
+  let enrichedSubmissions = submissions;
+  if (Number(round) === 2) {
+    const teamIds = submissions.map((s) => s.team?._id).filter(Boolean);
+    const payments = await Payment.find({ team: { $in: teamIds }, round: 2 });
+    const paymentMap = new Map();
+    payments.forEach((p) => paymentMap.set(p.team.toString(), p));
+
+    enrichedSubmissions = submissions.map((s) => {
+      const subObj = s.toObject();
+      const teamIdStr = s.team?._id?.toString();
+      subObj.payment = paymentMap.get(teamIdStr) || null;
+      return subObj;
+    });
+  }
+
   return sendSuccess(res, 'Submissions retrieved successfully.', {
-    submissions,
+    submissions: enrichedSubmissions,
     pagination: {
       total,
       page: pageNum,
@@ -823,7 +863,7 @@ const shortlistRound1Teams = asyncHandler(async (req, res) => {
 
   // 2. Load configured common Round 2 payment amount from HackathonSettings
   const settings = await HackathonSettings.findOne({ key: 'default' });
-  const commonFee = settings?.round2Fee ?? 500;
+  const commonFee = settings?.round2Fee ?? 1500;
 
   const results = [];
 
@@ -856,6 +896,8 @@ const shortlistRound1Teams = asyncHandler(async (req, res) => {
         team.status = 'Qualified for Next Round';
         team.paymentAmount = commonFee;
         team.paymentStatus = 'Pending';
+        team.round3PaymentStatus = 'Not Required';
+        team.round3PaymentAmount = 0;
         team.currentRound = 1;
         await team.save({ session });
 
@@ -896,9 +938,22 @@ const shortlistRound1Teams = asyncHandler(async (req, res) => {
     }
   });
 
+  // Automated email notification dispatch to team leaders upon official selection or non-selection
+  let emailDelivery = { dispatchedCount: 0, failedCount: 0, skippedCount: 0 };
+  try {
+    emailDelivery = await emailService.dispatchEvaluationEmails({
+      evaluations: teams.map((t) => ({ teamId: t.teamId, action: t.action })),
+      round: 'Round 1',
+      adminId,
+    });
+  } catch (emailErr) {
+    console.error('[ADMIN_SHORTLIST] Failed to dispatch evaluation emails:', emailErr.message);
+  }
+
   return sendSuccess(res, 'Round 1 teams evaluated successfully.', {
     results,
     appliedFee: commonFee,
+    emailDelivery,
   });
 });
 
@@ -927,9 +982,9 @@ const evaluateRound2Teams = asyncHandler(async (req, res) => {
     }
   }
 
-  // 2. Load configured common Round 3 payment amount from HackathonSettings
+  // 2. Load configured common Round 3 payment amount from HackathonSettings (deprecated/0)
   const settings = await HackathonSettings.findOne({ key: 'default' });
-  const commonRound3Fee = settings?.round3Fee ?? 1000;
+  const commonRound3Fee = settings?.round3Fee ?? 0;
 
   const results = [];
 
@@ -949,30 +1004,25 @@ const evaluateRound2Teams = asyncHandler(async (req, res) => {
         throw err;
       }
 
-      if (action === 'advance') {
-        // Enforce prerequisite: Round 2 payment must be verified before proceeding to Round 3
-        if (team.paymentStatus !== 'Verified') {
-          const err = new Error(
-            `Cannot advance team ${team.teamId} to Round 3 because its Round 2 payment is not verified (current paymentStatus: ${team.paymentStatus}).`
-          );
-          err.statusCode = 400;
-          throw err;
-        }
-
-        // Guard: Cannot alter payment amount once Round 3 payment is already submitted or verified
-        if (['Submitted', 'Verified'].includes(team.round3PaymentStatus)) {
-          const err = new Error(
-            `Cannot modify payment amount or status for team ${team.teamId} because Round 3 payment is already ${team.round3PaymentStatus.toLowerCase()}.`
-          );
-          err.statusCode = 400;
-          throw err;
-        }
-
+      if (action === 'advance' || action === 'shortlist') {
         team.currentRound = 3;
-        team.status = 'Qualified for Next Round';
-        team.round3PaymentAmount = commonRound3Fee;
-        team.round3PaymentStatus = 'Pending';
+        team.status = 'Finalist';
+        team.paymentStatus = 'Verified';
+        team.round3PaymentAmount = 0;
+        team.round3PaymentStatus = 'Not Required';
         await team.save({ session });
+
+        await Payment.findOneAndUpdate(
+          { team: team._id, round: 2 },
+          { status: 'Verified', verifiedBy: adminId, verifiedAt: new Date() },
+          { session }
+        );
+
+        await Submission.findOneAndUpdate(
+          { team: team._id, round: 2 },
+          { status: 'Shortlisted' },
+          { session }
+        );
 
         await RoundResult.findOneAndUpdate(
           { team: team._id, round: 'Round 2' },
@@ -989,13 +1039,27 @@ const evaluateRound2Teams = asyncHandler(async (req, res) => {
           teamId: team.teamId,
           currentRound: team.currentRound,
           status: team.status,
-          round3PaymentAmount: team.round3PaymentAmount,
-          round3PaymentStatus: team.round3PaymentStatus,
+          round3PaymentAmount: 0,
+          round3PaymentStatus: 'Not Required',
         });
       } else if (action === 'reject') {
         team.status = 'Not Selected';
         team.round3PaymentStatus = 'Not Required';
         await team.save({ session });
+
+        const reason = item.rejectionReason || item.reason || '';
+
+        await Payment.findOneAndUpdate(
+          { team: team._id, round: 2 },
+          { status: 'Rejected', rejectionReason: reason, verifiedBy: adminId, verifiedAt: new Date() },
+          { session }
+        );
+
+        await Submission.findOneAndUpdate(
+          { team: team._id, round: 2 },
+          { status: 'Rejected', rejectionReason: reason },
+          { session }
+        );
 
         await RoundResult.findOneAndUpdate(
           { team: team._id, round: 'Round 2' },
@@ -1008,7 +1072,7 @@ const evaluateRound2Teams = asyncHandler(async (req, res) => {
           { upsert: true, returnDocument: 'after', session }
         );
 
-        results.push({ teamId: team.teamId, status: team.status });
+        results.push({ teamId: team.teamId, status: team.status, rejectionReason: reason });
       } else {
         const err = new Error(`Invalid action '${action}' for team ${team.teamId}.`);
         err.statusCode = 400;
@@ -1017,9 +1081,26 @@ const evaluateRound2Teams = asyncHandler(async (req, res) => {
     }
   });
 
+  // Automated email notification dispatch to team leaders upon Round 2 evaluation
+  let emailDelivery = { dispatchedCount: 0, failedCount: 0, skippedCount: 0 };
+  try {
+    emailDelivery = await emailService.dispatchEvaluationEmails({
+      evaluations: teams.map((t) => ({
+        teamId: t.teamId,
+        action: t.action === 'advance' || t.action === 'shortlist' ? 'shortlist' : 'reject',
+        rejectionReason: t.rejectionReason || '',
+      })),
+      round: 'Round 2',
+      adminId,
+    });
+  } catch (emailErr) {
+    console.error('[ADMIN_ROUND2_EVALUATE] Failed to dispatch evaluation emails:', emailErr.message);
+  }
+
   return sendSuccess(res, 'Round 2 teams evaluated successfully.', {
     results,
     appliedRound3Fee: commonRound3Fee,
+    emailDelivery,
   });
 });
 
@@ -1071,8 +1152,9 @@ const manageRound3Finalists = asyncHandler(async (req, res) => {
 
         results.push({ teamId: team.teamId, status: team.status });
       } else if (action === 'award') {
-        const finalAward = (award || 'Winner').trim();
+        const finalAward = (award || '1st Prize').trim();
         team.status = 'Finalist';
+        team.award = finalAward;
         await team.save({ session });
 
         await RoundResult.findOneAndUpdate(
@@ -1096,7 +1178,19 @@ const manageRound3Finalists = asyncHandler(async (req, res) => {
     }
   });
 
-  return sendSuccess(res, 'Round 3 / Finalists updated successfully.', { results });
+  // Automated email notification dispatch to team leaders upon Round 3 finalist selection
+  let emailDelivery = { dispatchedCount: 0, failedCount: 0, skippedCount: 0 };
+  try {
+    emailDelivery = await emailService.dispatchEvaluationEmails({
+      evaluations: teams.map((t) => ({ teamId: t.teamId, action: t.action })),
+      round: 'Round 3',
+      adminId,
+    });
+  } catch (emailErr) {
+    console.error('[ADMIN_ROUND3_EVALUATE] Failed to dispatch evaluation emails:', emailErr.message);
+  }
+
+  return sendSuccess(res, 'Round 3 / Finalists updated successfully.', { results, emailDelivery });
 });
 
 module.exports = {

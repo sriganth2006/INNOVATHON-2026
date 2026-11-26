@@ -10,11 +10,6 @@ const router = express.Router();
 const {
   getOverviewStats,
   listStudents,
-  createMentor,
-  listMentors,
-  toggleMentorStatus,
-  resendMentorCredentials,
-  getMentorActivity,
   listTeams,
   getTeamDetails,
   reassignTeamMentor,
@@ -36,9 +31,6 @@ const {
 } = require('../controllers/resultController');
 
 const {
-  createMentorValidator,
-  toggleMentorStatusValidator,
-  mentorIdParamValidator,
   studentListQueryValidator,
 } = require('../validators/adminValidators');
 const {
@@ -54,11 +46,6 @@ router.use(protect, authorizeRoles('admin'));
 
 router.get('/overview', getOverviewStats);
 router.get('/students', studentListQueryValidator, validate, listStudents);
-router.post('/mentors', createMentorValidator, validate, createMentor);
-router.get('/mentors', listMentors);
-router.patch('/mentors/:id/status', toggleMentorStatusValidator, validate, toggleMentorStatus);
-router.post('/mentors/:id/resend-credentials', mentorIdParamValidator, validate, resendMentorCredentials);
-router.get('/mentors/:id/activity', mentorIdParamValidator, validate, getMentorActivity);
 
 // Team management
 router.get('/teams', listTeams);

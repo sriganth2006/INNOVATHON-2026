@@ -88,8 +88,8 @@ const hackathonSettingsSchema = new mongoose.Schema(
 
     // ── Team Size Rules ───────────────────────────────────────────────────────
     teamSize: {
-      min: { type: Number, default: 4 },
-      max: { type: Number, default: 5 },
+      min: { type: Number, default: 3 },
+      max: { type: Number, default: 4 },
     },
 
     // ── Hackathon Domains ─────────────────────────────────────────────────────
@@ -136,22 +136,90 @@ const hackathonSettingsSchema = new mongoose.Schema(
     ],
 
     // ── Payment ───────────────────────────────────────────────────────────────
-    /** Common Round 2 registration fee (in INR) applied to all shortlisted teams */
+    /** One-time team registration fee (in INR) applied to all Round 1 shortlisted teams */
     round2Fee: {
       type: Number,
-      default: 500,
-      min: [0, 'Round 2 fee cannot be negative'],
+      default: 1500,
+      min: [0, 'Registration fee cannot be negative'],
     },
-    /** Common Round 3 registration fee (in INR) applied to all teams advancing to Round 3 */
+    /** Legacy Round 3 fee - deprecated since no second payment is required */
     round3Fee: {
       type: Number,
-      default: 1000,
+      default: 0,
       min: [0, 'Round 3 fee cannot be negative'],
     },
     /** File path / URL of the uploaded UPI QR image */
     paymentQrPath: { type: String },
     /** Admin UPI ID shown to participants */
     upiId: { type: String },
+    /** Admin-configured payment instructions displayed to student leaders */
+    paymentInstructions: {
+      type: String,
+      default:
+        '1. Scan the official UPI QR code or copy the UPI ID.\n2. Complete a single one-time ₹1,500 registration payment for your team via any UPI app.\n3. Note down the 12-digit UPI Transaction ID / UTR number from the bank confirmation.\n4. Upload the payment receipt screenshot and submit proof for admin review.',
+    },
+
+    // ── Admin-Controlled Event Schedule (Single Source of Truth) ─────────────
+    eventSchedule: {
+      // Round 1 Submission Window
+      round1StartDate: {
+        type: Date,
+        default: () => new Date('2026-11-01T09:00:00.000+05:30'),
+      },
+      round1EndDate: {
+        type: Date,
+        default: () => new Date('2026-12-09T18:00:00.000+05:30'),
+      },
+      round1Date: {
+        type: Date,
+        default: () => new Date('2026-12-09T18:00:00.000+05:30'),
+      },
+      round1Description: {
+        type: String,
+        default: 'Online Abstract & Concept Paper Submission',
+      },
+
+      // Round 2 Submission Window
+      round2StartDate: {
+        type: Date,
+        default: () => new Date('2026-12-10T09:00:00.000+05:30'),
+      },
+      round2EndDate: {
+        type: Date,
+        default: () => new Date('2026-12-16T18:00:00.000+05:30'),
+      },
+      round2Date: {
+        type: Date,
+        default: () => new Date('2026-12-16T18:00:00.000+05:30'),
+      },
+      round2Description: {
+        type: String,
+        default: 'Online Prototype & Architecture Review (Shortlisted Teams)',
+      },
+
+      // Round 3 Grand Finale
+      round3Day1Date: {
+        type: Date,
+        default: () => new Date('2026-12-21T08:30:00.000+05:30'),
+      },
+      round3Day2Date: {
+        type: Date,
+        default: () => new Date('2026-12-22T17:00:00.000+05:30'),
+      },
+      round3ReportingTime: {
+        type: String,
+        default: '08:30 AM IST',
+      },
+      round3Description: {
+        type: String,
+        default: '24-Hour On-Campus Grand Finale Hackathon',
+      },
+      round3ReportingInfo: {
+        type: String,
+        default: 'Reporting Time: 08:30 AM IST. Sri Ramakrishna Institute of Technology, Coimbatore.',
+      },
+      _id: false,
+    },
 
     // ── Guidelines PDF ────────────────────────────────────────────────────────
     guidelinesPdfPath: { type: String },

@@ -9,7 +9,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import paymentService from '../../services/paymentService';
+import settingsService from '../../services/settingsService';
 import submissionService from '../../services/submissionService';
+import { getApiUrl } from '../../services/api';
 import ExportButtons from '../../components/common/ExportButtons';
 import { toast } from 'react-hot-toast';
 import {
@@ -47,6 +49,8 @@ import {
 export default function AdminRoundManagement() {
   const [activeTab, setActiveTab] = useState('round1'); // 'round1', 'payments', 'round2', 'round3'
   const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState({});
+  const [batchProcessing, setBatchProcessing] = useState(false);
 
   // ── Tab 1: Round 1 Data ──────────────────────────────────────────────────────
   const [round1Submissions, setRound1Submissions] = useState([]);
@@ -62,8 +66,15 @@ export default function AdminRoundManagement() {
   // ── Tab 2: Payments Data & Settings ──────────────────────────────────────────
   const [payments, setPayments] = useState([]);
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('');
-  const [paymentRoundFilter, setPaymentRoundFilter] = useState(''); // '', '2', '3'
+  const [paymentRoundFilter, setPaymentRoundFilter] = useState('');
   const [paymentSearch, setPaymentSearch] = useState('');
+  const [paymentStats, setPaymentStats] = useState({
+    totalShortlisted: 0,
+    totalSuccessful: 0,
+    totalPending: 0,
+    totalFailed: 0,
+    totalRevenue: 0,
+  });
   const [copiedTxId, setCopiedTxId] = useState('');
   const [commonRound3Fee, setCommonRound3Fee] = useState(1000);
   const [savingRound3Fee, setSavingRound3Fee] = useState(false);
@@ -72,9 +83,45 @@ export default function AdminRoundManagement() {
   const [rejectionReason, setRejectionReason] = useState('');
   const [qrFile, setQrFile] = useState(null);
   const [qrUpiId, setQrUpiId] = useState('');
+  const [qrPaymentInstructions, setQrPaymentInstructions] = useState('');
   const [qrUploading, setQrUploading] = useState(false);
+  const [activeQrBlobUrl, setActiveQrBlobUrl] = useState(null);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrLoadError, setQrLoadError] = useState(false);
+  const qrBlobUrlRef = React.useRef(null);
+  qrBlobUrlRef.current = activeQrBlobUrl;
+
   const [screenshotModalOpen, setScreenshotModalOpen] = useState(false);
   const [screenshotBlobUrl, setScreenshotBlobUrl] = useState(null);
+
+  useEffect(() => {
+    return () => {
+      if (qrBlobUrlRef.current) {
+        URL.revokeObjectURL(qrBlobUrlRef.current);
+      }
+    };
+  }, []);
+
+  const fetchActiveQrBlob = async () => {
+    setQrLoading(true);
+    setQrLoadError(false);
+    try {
+      const res = await paymentService.getPaymentQrBlob();
+      const blob = new Blob([res.data], {
+        type: res.headers?.['content-type'] || 'image/png',
+      });
+      const objectUrl = URL.createObjectURL(blob);
+      setActiveQrBlobUrl((prevUrl) => {
+        if (prevUrl) URL.revokeObjectURL(prevUrl);
+        return objectUrl;
+      });
+    } catch (err) {
+      console.error('[ADMIN ACTIVE QR LOAD ERROR]', err);
+      setQrLoadError(true);
+    } finally {
+      setQrLoading(false);
+    }
+  };
 
   // Payment History Drawer / Modal
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
@@ -86,6 +133,9 @@ export default function AdminRoundManagement() {
   const [round2Submissions, setRound2Submissions] = useState([]);
   const [selectedR2Submission, setSelectedR2Submission] = useState(null);
   const [r2Search, setR2Search] = useState('');
+  const [rejectModalTeam, setRejectModalTeam] = useState(null);
+  const [rejectionReasonInput, setRejectionReasonInput] = useState('');
+  const [screenshotModalData, setScreenshotModalData] = useState(null);
 
   // ── Tab 4: Round 3 Data ──────────────────────────────────────────────────────
   const [round3Teams, setRound3Teams] = useState([]);
@@ -102,14 +152,29 @@ export default function AdminRoundManagement() {
 
   useEffect(() => {
     loadTabData();
+
+    // Auto-refresh every 8s in background to keep admin state synchronized
+    const interval = setInterval(() => {
+      loadTabData(false);
+    }, 8000);
+
+    const handleFocus = () => {
+      loadTabData(false);
+    };
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', handleFocus);
+    };
   }, [activeTab]);
 
-  const loadTabData = async () => {
-    setLoading(true);
+  const loadTabData = async (showGlobalSpinner = true) => {
+    if (showGlobalSpinner) setLoading(true);
     try {
       if (activeTab === 'round1') {
         const [subRes, feeRes] = await Promise.all([
-          submissionService.getAllSubmissions({ round: 1, limit: 100 }),
+          submissionService.getAllSubmissions({ round: 1, limit: 100 }).catch(() => ({ success: false, data: { submissions: [] } })),
           paymentService.getRound2Fee().catch(() => ({ data: { round2Fee: 500 } })),
         ]);
         if (subRes.success) {
@@ -120,17 +185,21 @@ export default function AdminRoundManagement() {
         }
       } else if (activeTab === 'payments') {
         const params = {};
-        if (paymentStatusFilter) params.status = paymentStatusFilter;
-        if (paymentRoundFilter) params.round = paymentRoundFilter;
+        if (paymentStatusFilter && paymentStatusFilter !== 'All') params.status = paymentStatusFilter;
+        if (paymentRoundFilter && paymentRoundFilter !== 'All') params.round = paymentRoundFilter;
 
-        const [payRes, r2FeeRes, r3FeeRes] = await Promise.all([
-          paymentService.listPayments(params),
-          paymentService.getRound2Fee().catch(() => ({ data: { round2Fee: 500 } })),
-          paymentService.getRound3Fee().catch(() => ({ data: { round3Fee: 1000 } })),
+        const [payRes, r2FeeRes, r3FeeRes, pubRes] = await Promise.all([
+          paymentService.listPayments(params).catch(() => ({ success: false, data: { payments: [] } })),
+          paymentService.getRound2Fee().catch(() => ({ data: { round2Fee: 1500 } })),
+          paymentService.getRound3Fee().catch(() => ({ data: { round3Fee: 0 } })),
+          settingsService.getPublicSettings().catch(() => null),
         ]);
 
         if (payRes.success) {
           setPayments(payRes.data.payments || []);
+          if (payRes.data.stats) {
+            setPaymentStats(payRes.data.stats);
+          }
         }
         if (r2FeeRes?.data) {
           setCommonRound2Fee(r2FeeRes.data.round2Fee);
@@ -138,9 +207,20 @@ export default function AdminRoundManagement() {
         if (r3FeeRes?.data) {
           setCommonRound3Fee(r3FeeRes.data.round3Fee);
         }
+        if (pubRes?.data) {
+          if (pubRes.data.upiId && !qrUpiId) setQrUpiId(pubRes.data.upiId);
+          if (pubRes.data.paymentInstructions && !qrPaymentInstructions) {
+            setQrPaymentInstructions(pubRes.data.paymentInstructions);
+          }
+        }
+
+        // Fetch active QR blob through authenticated service if not yet loaded
+        if (!qrBlobUrlRef.current) {
+          fetchActiveQrBlob();
+        }
       } else if (activeTab === 'round2') {
         const [r2SubRes, feeRes] = await Promise.all([
-          submissionService.getAllSubmissions({ round: 2, limit: 100 }),
+          submissionService.getAllSubmissions({ round: 2, limit: 100 }).catch(() => ({ success: false, data: { submissions: [] } })),
           paymentService.getRound3Fee().catch(() => ({ data: { round3Fee: 1000 } })),
         ]);
         if (r2SubRes.success) {
@@ -151,8 +231,8 @@ export default function AdminRoundManagement() {
         }
       } else if (activeTab === 'round3') {
         const [venueRes, r2Res] = await Promise.all([
-          paymentService.getRound3Venue(),
-          submissionService.getAllSubmissions({ round: 2, limit: 100 }),
+          paymentService.getRound3Venue().catch(() => ({ success: false, data: null })),
+          submissionService.getAllSubmissions({ round: 2, limit: 100 }).catch(() => ({ success: false, data: { submissions: [] } })),
         ]);
         if (venueRes.success && (venueRes.data?.round3Venue || venueRes.data?.settings)) {
           const s = venueRes.data.round3Venue || venueRes.data.settings;
@@ -172,9 +252,11 @@ export default function AdminRoundManagement() {
         }
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to load round data');
+      if (showGlobalSpinner) {
+        toast.error(err.response?.data?.message || 'Failed to load round data');
+      }
     } finally {
-      setLoading(false);
+      if (showGlobalSpinner) setLoading(false);
     }
   };
 
@@ -215,6 +297,9 @@ export default function AdminRoundManagement() {
   };
 
   const handleSingleShortlist = async (teamId, action = 'shortlist') => {
+    if (actionLoading[teamId]) return;
+    setActionLoading((prev) => ({ ...prev, [teamId]: action }));
+
     try {
       const res = await paymentService.shortlistRound1([{ teamId, action }]);
       if (res.success) {
@@ -223,10 +308,39 @@ export default function AdminRoundManagement() {
             ? `Team shortlisted for Round 2 with fee snapshot ₹${commonRound2Fee}`
             : 'Team marked Not Selected'
         );
-        loadTabData();
+        // Immediate UI update without waiting or full-page lag
+        setRound1Submissions((prev) =>
+          prev.map((sub) => {
+            const tId = sub.team?._id || sub.team;
+            if (tId === teamId) {
+              const updatedStatus = action === 'shortlist' ? 'Qualified for Next Round' : 'Not Selected';
+              const updatedPayStatus = action === 'shortlist' ? 'Pending' : 'Not Required';
+              return {
+                ...sub,
+                team:
+                  typeof sub.team === 'object'
+                    ? {
+                        ...sub.team,
+                        status: updatedStatus,
+                        paymentStatus: updatedPayStatus,
+                        paymentAmount: action === 'shortlist' ? commonRound2Fee : sub.team.paymentAmount,
+                      }
+                    : sub.team,
+              };
+            }
+            return sub;
+          })
+        );
+        loadTabData(false);
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Evaluation update failed');
+    } finally {
+      setActionLoading((prev) => {
+        const next = { ...prev };
+        delete next[teamId];
+        return next;
+      });
     }
   };
 
@@ -235,22 +349,49 @@ export default function AdminRoundManagement() {
       toast.error('Select at least one team');
       return;
     }
+    if (batchProcessing) return;
+
+    setBatchProcessing(true);
+    const action = status === 'Selected for Round 2' ? 'shortlist' : 'reject';
 
     try {
       const teams = selectedTeamsForShortlist.map((teamId) => ({
         teamId,
-        action: status === 'Selected for Round 2' ? 'shortlist' : 'reject',
+        action,
       }));
 
       const res = await paymentService.shortlistRound1(teams);
       if (res.success) {
         toast.success(res.message || 'Teams evaluated successfully');
+        const selectedSet = new Set(selectedTeamsForShortlist);
+        setRound1Submissions((prev) =>
+          prev.map((sub) => {
+            const tId = sub.team?._id || sub.team;
+            if (selectedSet.has(tId)) {
+              return {
+                ...sub,
+                team:
+                  typeof sub.team === 'object'
+                    ? {
+                        ...sub.team,
+                        status: action === 'shortlist' ? 'Qualified for Next Round' : 'Not Selected',
+                        paymentStatus: action === 'shortlist' ? 'Pending' : 'Not Required',
+                        paymentAmount: action === 'shortlist' ? commonRound2Fee : sub.team.paymentAmount,
+                      }
+                    : sub.team,
+              };
+            }
+            return sub;
+          })
+        );
         setSelectedTeamsForShortlist([]);
         setShortlistModalOpen(false);
-        loadTabData();
+        loadTabData(false);
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to evaluate teams');
+    } finally {
+      setBatchProcessing(false);
     }
   };
 
@@ -266,7 +407,12 @@ export default function AdminRoundManagement() {
       if (newStatus && newStatus !== 'All') params.status = newStatus;
       if (newRound && newRound !== 'All') params.round = newRound;
       const res = await paymentService.listPayments(params);
-      if (res.success) setPayments(res.data.payments || []);
+      if (res.success) {
+        setPayments(res.data.payments || []);
+        if (res.data.stats) {
+          setPaymentStats(res.data.stats);
+        }
+      }
     } catch (err) {
       toast.error('Failed to filter payments');
     } finally {
@@ -337,7 +483,7 @@ export default function AdminRoundManagement() {
   const handleViewScreenshot = (payment) => {
     setSelectedPayment(payment);
     const token = localStorage.getItem('token');
-    const url = `/api/payments/${payment._id}/screenshot?token=${encodeURIComponent(token || '')}`;
+    const url = getApiUrl(`/payments/${payment._id}/screenshot?token=${encodeURIComponent(token || '')}`);
     setScreenshotBlobUrl(url);
     setScreenshotModalOpen(true);
   };
@@ -361,45 +507,134 @@ export default function AdminRoundManagement() {
 
   const handleUploadQr = async (e) => {
     e.preventDefault();
-    if (!qrFile) {
-      toast.error('Please choose a QR code image (PNG, JPEG, WEBP)');
+    if (!qrFile && !qrUpiId.trim() && !qrPaymentInstructions.trim()) {
+      toast.error('Please enter a UPI ID, instructions, or choose a QR image');
       return;
     }
     setQrUploading(true);
     try {
-      const formData = new FormData();
-      formData.append('qrImage', qrFile);
-      if (qrUpiId.trim()) formData.append('upiId', qrUpiId.trim());
+      if (qrFile) {
+        const formData = new FormData();
+        formData.append('qrImage', qrFile);
+        if (qrUpiId.trim()) formData.append('upiId', qrUpiId.trim());
+        if (qrPaymentInstructions.trim()) formData.append('paymentInstructions', qrPaymentInstructions.trim());
 
-      const res = await paymentService.uploadPaymentQr(formData);
-      if (res.success) {
-        toast.success('Payment QR and UPI ID updated successfully!');
-        setQrFile(null);
-        setQrUpiId('');
+        const res = await paymentService.uploadPaymentQr(formData);
+        if (res.success) {
+          toast.success('Payment QR, UPI ID, and instructions updated successfully!');
+          setQrFile(null);
+          await fetchActiveQrBlob();
+        }
+      } else {
+        const res = await paymentService.updatePaymentConfig({
+          upiId: qrUpiId.trim(),
+          paymentInstructions: qrPaymentInstructions.trim(),
+        });
+        if (res.success) {
+          toast.success('Payment configuration updated successfully!');
+        }
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to upload QR code');
+      toast.error(err.response?.data?.message || 'Failed to update payment settings');
     } finally {
       setQrUploading(false);
     }
   };
 
   // ── TAB 3 ACTIONS: ROUND 2 EVALUATION ────────────────────────────────────────
-  const handleEvaluateRound2 = async (teamId, result) => {
+  const handleDownloadR2Proposal = async (subId, filename) => {
     try {
-      const action = result === 'Selected for Round 3' ? 'advance' : 'reject';
-      const res = await paymentService.evaluateRound2([{ teamId, action }]);
+      toast.loading('Downloading proposal PDF...', { id: 'r2dl' });
+      const response = await submissionService.downloadDocument(subId);
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename || 'Round2_Proposal.pdf');
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success('Proposal PDF downloaded', { id: 'r2dl' });
+    } catch {
+      toast.error('Failed to download proposal PDF', { id: 'r2dl' });
+    }
+  };
+
+  const handleDownloadR2Screenshot = async (subId, filename) => {
+    try {
+      toast.loading('Downloading payment screenshot...', { id: 'r2dl' });
+      const response = await submissionService.downloadScreenshot(subId);
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename || 'Payment_Proof.png');
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success('Payment screenshot downloaded', { id: 'r2dl' });
+    } catch {
+      toast.error('Failed to download payment screenshot', { id: 'r2dl' });
+    }
+  };
+
+  const handleEvaluateRound2 = async (teamId, result, rejectionReason = '') => {
+    const action = result === 'Selected for Round 3' || result === 'advance' || result === 'shortlist' ? 'advance' : 'reject';
+    const actionKey = action === 'advance' ? 'advance' : 'reject2';
+    if (actionLoading[teamId]) return;
+    setActionLoading((prev) => ({ ...prev, [teamId]: actionKey }));
+
+    try {
+      const res = await paymentService.evaluateRound2([{ teamId, action, rejectionReason }]);
       if (res.success) {
         toast.success(
           action === 'advance'
-            ? `Team advanced to Round 3 with fee snapshot ₹${commonRound3Fee}`
+            ? 'Team advanced to Round 3 as Finalist & payment marked verified'
             : 'Team marked Not Selected'
         );
         setSelectedR2Submission(null);
-        loadTabData();
+        setRejectModalTeam(null);
+        setRejectionReasonInput('');
+        // Immediate UI update
+        setRound2Submissions((prev) =>
+          prev.map((sub) => {
+            const tId = sub.team?._id || sub.team;
+            if (tId === teamId) {
+              return {
+                ...sub,
+                status: action === 'advance' ? 'Shortlisted' : 'Not Selected',
+                rejectionReason: action === 'reject' ? rejectionReason : '',
+                team:
+                  typeof sub.team === 'object'
+                    ? {
+                        ...sub.team,
+                        status: action === 'advance' ? 'Finalist' : 'Not Selected',
+                        currentRound: action === 'advance' ? 3 : sub.team.currentRound,
+                        paymentStatus: action === 'advance' ? 'Verified' : sub.team.paymentStatus,
+                      }
+                    : sub.team,
+                payment: sub.payment
+                  ? {
+                      ...sub.payment,
+                      status: action === 'advance' ? 'Verified' : 'Rejected',
+                      rejectionReason: action === 'reject' ? rejectionReason : '',
+                    }
+                  : sub.payment,
+              };
+            }
+            return sub;
+          })
+        );
+        loadTabData(false);
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Evaluation update failed');
+    } finally {
+      setActionLoading((prev) => {
+        const next = { ...prev };
+        delete next[teamId];
+        return next;
+      });
     }
   };
 
@@ -434,16 +669,50 @@ export default function AdminRoundManagement() {
         {
           teamId: awardModalTeam._id,
           action,
-          award: awardText.trim() || 'Finalist',
+          award: awardText.trim() || '1st Prize',
         },
       ]);
       if (res.success) {
-        toast.success('Finalist award recorded successfully!');
+        toast.success(`Award '${awardText.trim()}' recorded successfully!`);
         setAwardModalTeam(null);
         loadTabData();
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to record finalist award');
+    }
+  };
+
+  const handleAssignRunnerRewardToBalanceTeams = async () => {
+    // Balance teams are all teams in round3Teams who have not been awarded 1st, 2nd, or 3rd prize
+    const balanceTeams = round3Teams.filter((t) => {
+      const existingAward = (t.award || '').toLowerCase();
+      return (
+        !existingAward.includes('1st') &&
+        !existingAward.includes('2nd') &&
+        !existingAward.includes('3rd')
+      );
+    });
+
+    if (balanceTeams.length === 0) {
+      toast.info('No unawarded balance teams found in Round 3.');
+      return;
+    }
+
+    try {
+      toast.loading(`Assigning Runner Reward to ${balanceTeams.length} balance teams...`, { id: 'runner-reward' });
+      const payload = balanceTeams.map((t) => ({
+        teamId: t._id,
+        action: 'award',
+        award: 'Runner Reward',
+      }));
+
+      const res = await paymentService.evaluateRound3(payload);
+      if (res.success) {
+        toast.success(`Successfully assigned 'Runner Reward' to ${balanceTeams.length} balance teams!`, { id: 'runner-reward' });
+        loadTabData();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to assign runner rewards', { id: 'runner-reward' });
     }
   };
 
@@ -490,14 +759,14 @@ export default function AdminRoundManagement() {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#151E34] border border-slate-800 p-6 rounded-2xl shadow-sm">
         <div>
-          <div className="flex items-center space-x-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider mb-1">
+          <div className="flex items-center space-x-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-1">
             <Layers className="w-4 h-4" />
             <span>Hackathon Operations</span>
           </div>
           <h1 className="text-2xl font-bold text-white tracking-tight">
-            Rounds, Payments & Shortlisting
+            Rounds, Payments &amp; Shortlisting
           </h1>
           <p className="text-xs text-slate-400 mt-1">
             Centrally manage Round 1 abstract evaluations, student fee audits, Round 2 technical selections, and on-site Round 3 finalist awards.
@@ -527,9 +796,9 @@ export default function AdminRoundManagement() {
           <button
             onClick={loadTabData}
             disabled={loading}
-            className="inline-flex items-center px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition"
+            className="inline-flex items-center px-4 py-2 rounded-xl bg-[#0A0F1D] hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-semibold transition"
           >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
             Refresh
           </button>
         </div>
@@ -541,8 +810,8 @@ export default function AdminRoundManagement() {
           onClick={() => setActiveTab('round1')}
           className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 ${
             activeTab === 'round1'
-              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-md shadow-cyan-500/25'
+              : 'bg-[#151E34] text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
           }`}
         >
           <FileText className="w-4 h-4" />
@@ -553,20 +822,20 @@ export default function AdminRoundManagement() {
           onClick={() => setActiveTab('payments')}
           className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 ${
             activeTab === 'payments'
-              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-md shadow-cyan-500/25'
+              : 'bg-[#151E34] text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
           }`}
         >
           <CreditCard className="w-4 h-4" />
-          <span>Payment Verification & QR</span>
+          <span>Payment Verification &amp; QR</span>
         </button>
 
         <button
           onClick={() => setActiveTab('round2')}
           className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 ${
             activeTab === 'round2'
-              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-md shadow-cyan-500/25'
+              : 'bg-[#151E34] text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
           }`}
         >
           <Layers className="w-4 h-4" />
@@ -577,12 +846,12 @@ export default function AdminRoundManagement() {
           onClick={() => setActiveTab('round3')}
           className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 ${
             activeTab === 'round3'
-              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-md shadow-cyan-500/25'
+              : 'bg-[#151E34] text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
           }`}
         >
           <Award className="w-4 h-4" />
-          <span>Round 3 – Finalists & Logistics</span>
+          <span>Round 3 – Finalists &amp; Logistics</span>
         </button>
       </div>
 
@@ -643,10 +912,10 @@ export default function AdminRoundManagement() {
                 className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="">All Domains</option>
-                <option value="Generative AI & Intelligent Systems">Gen AI</option>
-                <option value="Smart Automation, IoT & Robotics">Smart IoT & Robotics</option>
-                <option value="Next-Gen Web, Cloud & Cyber Security">Web, Cloud & Security</option>
-                <option value="Open Innovation for Social Good">Open Innovation</option>
+                <option value="Agentic AI">Agentic AI</option>
+                <option value="Smart Campus and Education">Smart Campus</option>
+                <option value="Business and Industry 4.0">Business & Industry</option>
+                <option value="Social Impact and Sustainability">Social Impact</option>
               </select>
 
               <select
@@ -815,17 +1084,24 @@ export default function AdminRoundManagement() {
                             {!isQualified && (
                               <button
                                 onClick={() => handleSingleShortlist(team._id, 'shortlist')}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition"
+                                disabled={!!actionLoading[team._id]}
+                                className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-[11px] font-bold transition"
                               >
+                                {actionLoading[team._id] === 'shortlist' && (
+                                  <RefreshCw className="w-3 h-3 mr-1 animate-spin" />
+                                )}
                                 Shortlist
                               </button>
                             )}
                             <button
                               onClick={() => handleSingleShortlist(team._id, 'reject')}
-                              disabled={isPaymentLocked}
+                              disabled={isPaymentLocked || !!actionLoading[team._id]}
                               title={isPaymentLocked ? 'Payment is in progress/verified; cannot deselect' : ''}
-                              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-[11px] font-bold transition"
+                              className="inline-flex items-center px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-[11px] font-bold transition"
                             >
+                              {actionLoading[team._id] === 'reject' && (
+                                <RefreshCw className="w-3 h-3 mr-1 animate-spin" />
+                              )}
                               Reject
                             </button>
                           </td>
@@ -868,14 +1144,17 @@ export default function AdminRoundManagement() {
                 <div className="flex justify-end space-x-3 pt-3 border-t border-slate-800">
                   <button
                     onClick={() => setShortlistModalOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold"
+                    disabled={batchProcessing}
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 text-xs font-bold"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={() => handleBatchShortlist('Selected for Round 2')}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-lg shadow-emerald-600/30"
+                    disabled={batchProcessing}
+                    className="inline-flex items-center px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold transition shadow-lg shadow-emerald-600/30"
                   >
+                    {batchProcessing && <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
                     Confirm Shortlisting (₹{commonRound2Fee})
                   </button>
                 </div>
@@ -928,7 +1207,7 @@ export default function AdminRoundManagement() {
                         {selectedR1Submission.documents.map((doc, idx) => (
                           <a
                             key={idx}
-                            href={`/api/submissions/${selectedR1Submission._id}/document?fileIndex=${idx}`}
+                            href={getApiUrl(`/submissions/${selectedR1Submission._id}/document?fileIndex=${idx}`)}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-400 font-mono text-xs transition"
@@ -959,116 +1238,162 @@ export default function AdminRoundManagement() {
       {/* ================= TAB 2: PAYMENTS AUDIT & QR ================= */}
       {activeTab === 'payments' && (
         <div className="space-y-6">
-          {/* Dual Fee Configuration Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Round 2 Fee */}
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2 text-emerald-400 text-xs font-semibold uppercase tracking-wider">
-                  <CreditCard className="w-4 h-4" />
-                  <span>Round 2 Common Fee</span>
-                </div>
-              </div>
-              <div>
-                <span className="text-xl font-bold font-mono text-white">₹{commonRound2Fee}</span>
-                <p className="text-[11px] text-slate-400 mt-0.5">Applied to all teams shortlisted for Round 2.</p>
-              </div>
-              <div className="flex items-center space-x-2 pt-1">
-                <input
-                  type="number"
-                  min="0"
-                  max="50000"
-                  value={commonRound2Fee}
-                  onChange={(e) => setCommonRound2Fee(e.target.value)}
-                  className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white font-mono w-28 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-                <button
-                  onClick={handleSaveCommonFee}
-                  disabled={savingFee}
-                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold transition"
-                >
-                  {savingFee ? 'Saving...' : 'Update'}
-                </button>
-              </div>
+          {/* Summary Metrics Cards for Admin */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Round 1 Shortlisted</span>
+              <div className="text-2xl font-black font-mono text-white">{paymentStats.totalShortlisted}</div>
+              <p className="text-[11px] text-slate-500">Teams eligible for registration</p>
             </div>
 
-            {/* Round 3 Fee */}
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2 text-purple-400 text-xs font-semibold uppercase tracking-wider">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Round 3 Common Fee</span>
-                </div>
-              </div>
-              <div>
-                <span className="text-xl font-bold font-mono text-white">₹{commonRound3Fee}</span>
-                <p className="text-[11px] text-slate-400 mt-0.5">Applied to all teams advanced to Round 3.</p>
-              </div>
-              <div className="flex items-center space-x-2 pt-1">
-                <input
-                  type="number"
-                  min="0"
-                  max="50000"
-                  value={commonRound3Fee}
-                  onChange={(e) => setCommonRound3Fee(e.target.value)}
-                  className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white font-mono w-28 focus:outline-none focus:ring-2 focus:ring-purple-500"
-                />
-                <button
-                  onClick={handleSaveCommonRound3Fee}
-                  disabled={savingRound3Fee}
-                  className="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white text-xs font-bold transition"
-                >
-                  {savingRound3Fee ? 'Saving...' : 'Update'}
-                </button>
-              </div>
+            <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-5 shadow-lg space-y-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Payment Successful</span>
+              <div className="text-2xl font-black font-mono text-emerald-400">{paymentStats.totalSuccessful}</div>
+              <p className="text-[11px] text-slate-400">Total collected: <strong className="text-white">₹{paymentStats.totalRevenue.toLocaleString()}</strong></p>
+            </div>
+
+            <div className="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 shadow-lg space-y-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Payment Pending</span>
+              <div className="text-2xl font-black font-mono text-amber-400">{paymentStats.totalPending}</div>
+              <p className="text-[11px] text-slate-500">Unpaid shortlisted teams</p>
+            </div>
+
+            <div className="bg-slate-900 border border-rose-500/30 rounded-2xl p-5 shadow-lg space-y-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-400">Payment Failed</span>
+              <div className="text-2xl font-black font-mono text-rose-400">{paymentStats.totalFailed}</div>
+              <p className="text-[11px] text-slate-500">Rejected attempts requiring resubmission</p>
             </div>
           </div>
 
-          {/* QR Upload Section */}
+          {/* Registration Fee Configuration Card */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider">
+                <CreditCard className="w-4 h-4" />
+                <span>One-Time Team Registration Fee</span>
+              </div>
+              <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
+                Per Team (Not Per Student)
+              </span>
+            </div>
+            <div>
+              <span className="text-2xl font-bold font-mono text-white">₹{commonRound2Fee}</span>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                One-time payment required after Round 1 shortlisting to unlock Round 2. No additional payment is required for Round 3.
+              </p>
+            </div>
+            <div className="flex items-center space-x-2 pt-1">
+              <input
+                type="number"
+                min="0"
+                max="50000"
+                value={commonRound2Fee}
+                onChange={(e) => setCommonRound2Fee(e.target.value)}
+                className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white font-mono w-28 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <button
+                onClick={handleSaveCommonFee}
+                disabled={savingFee}
+                className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-bold transition shadow-sm"
+              >
+                {savingFee ? 'Saving...' : 'Update Fee'}
+              </button>
+            </div>
+          </div>
+
+          {/* QR & UPI Configuration Section */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
             <div className="flex items-center space-x-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider mb-2">
               <QrCode className="w-4 h-4" />
-              <span>Static UPI QR Code</span>
+              <span>Static UPI QR Code & Instructions</span>
             </div>
-            <h2 className="text-lg font-bold text-white mb-2">Update Payment QR Code & UPI ID</h2>
+            <h2 className="text-lg font-bold text-white mb-2">Update Payment QR Code, UPI ID & Instructions</h2>
             <p className="text-xs text-slate-400 max-w-2xl mb-4">
-              Upload the official payment QR code image (PNG, JPEG, WEBP) and specify the UPI ID displayed to student leaders.
+              Upload the official payment QR code image (PNG, JPEG, WEBP), specify the UPI ID, and configure payment instructions displayed to student leaders.
             </p>
 
-            <form onSubmit={handleUploadQr} className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
-                  QR Image (Max 5 MB)
-                </label>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => setQrFile(e.target.files[0])}
-                  className="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-indigo-400 hover:file:bg-slate-700 cursor-pointer"
-                />
+            <form onSubmit={handleUploadQr} className="space-y-4">
+              {/* Current Active QR Preview */}
+              <div className="flex items-center gap-4 p-3.5 bg-slate-800/60 rounded-xl border border-slate-700/60">
+                <div className="w-20 h-20 bg-white rounded-lg p-1 flex items-center justify-center shrink-0 border border-slate-600 overflow-hidden shadow-inner">
+                  {qrLoading ? (
+                    <div className="flex flex-col items-center justify-center text-slate-400 gap-1">
+                      <RefreshCw className="w-5 h-5 animate-spin text-indigo-400" />
+                      <span className="text-[9px]">Loading...</span>
+                    </div>
+                  ) : activeQrBlobUrl && !qrLoadError ? (
+                    <img
+                      src={activeQrBlobUrl}
+                      alt="Active UPI QR Code"
+                      className="w-full h-full object-contain"
+                      onError={() => setQrLoadError(true)}
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center text-center p-1 text-slate-400">
+                      <AlertTriangle className="w-5 h-5 text-amber-500 mb-0.5" />
+                      <span className="text-[9px] font-semibold text-slate-500 leading-tight">No QR Available</span>
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-white block">Active Payment QR Code</span>
+                  <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                    This QR image is currently displayed to shortlisted students for payment. Upload a new image below to update it anytime.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                    QR Image (Max 15 MB)
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => setQrFile(e.target.files[0])}
+                    className="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-indigo-400 hover:file:bg-slate-700 cursor-pointer"
+                  />
+                  <span className="text-[10px] text-slate-500 mt-0.5 block">
+                    Leave unselected if keeping existing uploaded QR image.
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
+                    UPI ID (e.g. college@upi)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="craffix@upi"
+                    value={qrUpiId}
+                    onChange={(e) => setQrUpiId(e.target.value)}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                  />
+                </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase text-slate-400 mb-1">
-                  UPI ID (e.g. college@upi)
+                  Payment Instructions (Displayed to Participants)
                 </label>
-                <input
-                  type="text"
-                  placeholder="craffix@upi"
-                  value={qrUpiId}
-                  onChange={(e) => setQrUpiId(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                <textarea
+                  rows={3}
+                  value={qrPaymentInstructions}
+                  onChange={(e) => setQrPaymentInstructions(e.target.value)}
+                  placeholder="Step-by-step instructions for participants..."
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed font-sans"
                 />
               </div>
 
-              <div>
+              <div className="flex justify-end pt-1">
                 <button
                   type="submit"
-                  disabled={qrUploading || !qrFile}
-                  className="w-full px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold transition flex items-center justify-center space-x-2 shadow-lg shadow-indigo-600/30"
+                  disabled={qrUploading || (!qrFile && !qrUpiId.trim() && !qrPaymentInstructions.trim())}
+                  className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold transition flex items-center justify-center space-x-2 shadow-lg shadow-indigo-600/30 cursor-pointer"
                 >
                   <Upload className="w-4 h-4" />
-                  <span>{qrUploading ? 'Uploading...' : 'Save QR & UPI'}</span>
+                  <span>{qrUploading ? 'Saving...' : 'Save Payment Configuration'}</span>
                 </button>
               </div>
             </form>
@@ -1089,41 +1414,9 @@ export default function AdminRoundManagement() {
               </div>
 
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-slate-500 font-semibold uppercase">Round:</span>
-                <button
-                  onClick={() => handleFilterPayments(paymentStatusFilter, 'All')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                    paymentRoundFilter === '' || paymentRoundFilter === 'All'
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-400 hover:text-white bg-slate-800'
-                  }`}
-                >
-                  All
-                </button>
-                <button
-                  onClick={() => handleFilterPayments(paymentStatusFilter, '2')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                    paymentRoundFilter === '2' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white bg-slate-800'
-                  }`}
-                >
-                  Round 2
-                </button>
-                <button
-                  onClick={() => handleFilterPayments(paymentStatusFilter, '3')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                    paymentRoundFilter === '3' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white bg-slate-800'
-                  }`}
-                >
-                  Round 3
-                </button>
-              </div>
-
-              <span className="text-slate-700">|</span>
-
-              <div className="flex items-center gap-1.5">
                 <Filter className="w-3.5 h-3.5 text-slate-400" />
                 <button
-                  onClick={() => handleFilterPayments('All', paymentRoundFilter)}
+                  onClick={() => handleFilterPayments('All', '')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                     paymentStatusFilter === '' || paymentStatusFilter === 'All'
                       ? 'bg-indigo-600 text-white'
@@ -1133,7 +1426,7 @@ export default function AdminRoundManagement() {
                   All
                 </button>
                 <button
-                  onClick={() => handleFilterPayments('Submitted', paymentRoundFilter)}
+                  onClick={() => handleFilterPayments('Submitted', '')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                     paymentStatusFilter === 'Submitted' ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white bg-slate-800'
                   }`}
@@ -1141,7 +1434,7 @@ export default function AdminRoundManagement() {
                   Submitted
                 </button>
                 <button
-                  onClick={() => handleFilterPayments('Verified', paymentRoundFilter)}
+                  onClick={() => handleFilterPayments('Verified', '')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                     paymentStatusFilter === 'Verified' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white bg-slate-800'
                   }`}
@@ -1149,7 +1442,7 @@ export default function AdminRoundManagement() {
                   Verified
                 </button>
                 <button
-                  onClick={() => handleFilterPayments('Rejected', paymentRoundFilter)}
+                  onClick={() => handleFilterPayments('Rejected', '')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                     paymentStatusFilter === 'Rejected' ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-white bg-slate-800'
                   }`}
@@ -1181,7 +1474,7 @@ export default function AdminRoundManagement() {
                 <table className="w-full text-left text-xs text-slate-300">
                   <thead className="bg-slate-800/80 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-800">
                     <tr>
-                      <th className="p-4">Round</th>
+                      <th className="p-4">Fee Type</th>
                       <th className="p-4">Team</th>
                       <th className="p-4">Transaction UTR</th>
                       <th className="p-4">Amount</th>
@@ -1203,11 +1496,11 @@ export default function AdminRoundManagement() {
                           <td className="p-4">
                             {p.round === 3 ? (
                               <span className="px-2 py-0.5 rounded bg-purple-500/10 border border-purple-500/20 text-purple-400 font-mono text-[10px] font-bold">
-                                Round 3
+                                Legacy R3
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded bg-blue-500/10 border border-blue-500/20 text-blue-400 font-mono text-[10px] font-bold">
-                                Round 2
+                              <span className="px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-mono text-[10px] font-bold">
+                                Registration
                               </span>
                             )}
                           </td>
@@ -1218,7 +1511,23 @@ export default function AdminRoundManagement() {
                             >
                               {p.team?.teamId}
                             </Link>
-                            <span className="text-white font-medium">{p.team?.teamName}</span>
+                            <span className="text-white font-medium block">{p.team?.teamName}</span>
+                            <div className="mt-1 text-[11px] text-slate-400 leading-tight">
+                              <span className="text-slate-500 font-semibold uppercase text-[9px] block">Team Leader:</span>
+                              <span className="text-slate-200 font-medium">
+                                {p.team?.leader?.fullName || p.submittedBy?.fullName || '—'}
+                              </span>
+                              {(p.team?.leader?.email || p.submittedBy?.email) && (
+                                <span className="block text-[10px] text-slate-500 font-mono truncate max-w-[200px]">
+                                  {p.team?.leader?.email || p.submittedBy?.email}
+                                </span>
+                              )}
+                              {(p.team?.leader?.mobile || p.submittedBy?.mobile) && (
+                                <span className="block text-[10px] text-slate-500 font-mono">
+                                  📞 {p.team?.leader?.mobile || p.submittedBy?.mobile}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="p-4 font-mono font-bold text-slate-200">
                             <div className="flex items-center space-x-1.5">
@@ -1479,15 +1788,15 @@ export default function AdminRoundManagement() {
       {/* ================= TAB 3: ROUND 2 EVALUATION ================= */}
       {activeTab === 'round2' && (
         <div className="space-y-4">
-          <div className="bg-slate-900/60 border border-slate-800 p-4 rounded-xl text-xs text-slate-400 flex items-center justify-between">
+          <div className="bg-slate-900/60 border border-slate-800 p-4 rounded-xl text-xs text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              Review detailed technical implementations submitted by teams that verified payment. Advance qualified teams to Round 3 (On-Site 24-hr Hackathon).
+              Inspect both the technical proposal PDF and payment proof screenshot together. Advance qualified teams to Round 3 (Grand Finale) or reject with feedback.
             </div>
-            <div className="relative min-w-[200px]">
+            <div className="relative min-w-[220px]">
               <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-500" />
               <input
                 type="text"
-                placeholder="Search Round 2..."
+                placeholder="Search by team, title or leader..."
                 value={r2Search}
                 onChange={(e) => setR2Search(e.target.value)}
                 className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -1504,71 +1813,219 @@ export default function AdminRoundManagement() {
             <div className="py-16 text-center text-slate-500 bg-slate-900 border border-slate-800 rounded-2xl p-6">
               <Layers className="w-10 h-10 mx-auto text-slate-600 mb-2" />
               <p className="text-sm font-semibold text-slate-300">No Round 2 Submissions Found</p>
+              <p className="text-xs text-slate-500 mt-1">Shortlisted teams submitting proposal PDF and payment proof will appear here.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4">
               {filteredRound2.map((sub) => {
                 const team = sub.team || {};
-                const isRound2PaymentVerified = team.paymentStatus === 'Verified';
+                const leader = team.leader || {};
+                const isSelectedForR3 = sub.status === 'Shortlisted' || sub.status === 'Selected' || team.status === 'Finalist' || team.currentRound >= 3;
+                const isRejected = sub.status === 'Not Selected' || team.status === 'Not Selected';
+                const paymentAmount = sub.payment?.amount || 1500;
+                const paymentStatus = team.paymentStatus === 'Verified' || sub.payment?.status === 'Verified' ? 'Verified' : (sub.payment?.status || team.paymentStatus || 'Submitted');
+                const proposalFilename = sub.fileName || sub.files?.[0]?.originalName || 'Proposal.pdf';
+                const token = localStorage.getItem('token');
+                const hasScreenshot = Boolean(sub.paymentScreenshot?.storedName || sub.paymentScreenshot?.originalName || sub.payment?.screenshot?.storedName || sub.payment?.paymentScreenshot?.storedName || true);
+                const screenshotUrl = getApiUrl(`/submissions/${sub._id}/screenshot?token=${encodeURIComponent(token || '')}`);
 
                 return (
                   <div
                     key={sub._id}
                     className="bg-slate-900 border border-slate-800 rounded-2xl p-5 hover:border-slate-700 transition space-y-4 shadow-lg"
                   >
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    {/* Header Row: Team & Status Badges */}
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
                       <div>
-                        <div className="flex items-center space-x-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           <Link
                             to={`/admin/teams/${team._id}`}
-                            className="font-mono text-xs font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20 hover:underline"
+                            className="font-mono text-xs font-bold text-indigo-400 bg-indigo-500/10 px-2.5 py-0.5 rounded border border-indigo-500/20 hover:underline"
                           >
-                            {team.teamId}
+                            {team.teamCode || team.teamId || 'TEAM'}
                           </Link>
-                          <span className="font-semibold text-white text-xs">{team.teamName}</span>
-                          <span className="text-slate-500 text-xs">•</span>
-                          <span className="text-xs text-slate-400">{team.domain}</span>
-                          <span className="text-slate-500 text-xs">•</span>
-                          <span
-                            className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold border ${
-                              isRound2PaymentVerified
-                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                                : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                            }`}
-                          >
-                            Payment: {team.paymentStatus || 'Not Verified'}
+                          <span className="font-bold text-white text-sm">{team.name || team.teamName}</span>
+                          {team.domain && (
+                            <>
+                              <span className="text-slate-600 text-xs">•</span>
+                              <span className="text-xs text-slate-400 font-medium">{team.domain}</span>
+                            </>
+                          )}
+                          <span className="text-slate-600 text-xs">•</span>
+                          <span className="text-xs text-slate-400">
+                            Submitted: {new Date(sub.updatedAt || sub.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
-                        <h3 className="text-base font-bold text-white">{sub.title}</h3>
-                        <p className="text-xs text-slate-400 mt-1">
-                          Languages: <span className="font-mono text-slate-200">{sub.languages || '—'}</span> •
-                          Frameworks: <span className="font-mono text-slate-200">{sub.frameworks || '—'}</span>
-                        </p>
+
+                        {/* Leader Info */}
+                        <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span>Leader: <strong className="text-slate-200">{leader.fullName || '—'}</strong></span>
+                          <span>•</span>
+                          <span className="font-mono text-slate-300">{leader.email || '—'}</span>
+                          {leader.mobileNumber && (
+                            <>
+                              <span>•</span>
+                              <span className="font-mono text-slate-300">{leader.mobileNumber}</span>
+                            </>
+                          )}
+                          {leader.collegeName && (
+                            <>
+                              <span>•</span>
+                              <span className="text-slate-400">({leader.collegeName})</span>
+                            </>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="flex items-center space-x-3">
-                        <button
-                          onClick={() => setSelectedR2Submission(sub)}
-                          className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition flex items-center space-x-1.5"
+                      {/* Review & Payment Status Badges */}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`text-xs px-2.5 py-1 rounded-lg font-semibold border ${
+                            paymentStatus === 'Verified'
+                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                              : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                          }`}
                         >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Inspect</span>
-                        </button>
-                        <button
-                          onClick={() => handleEvaluateRound2(team._id, 'Selected for Round 3')}
-                          disabled={!isRound2PaymentVerified}
-                          title={!isRound2PaymentVerified ? 'Round 2 payment must be verified before advancing' : ''}
-                          className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold transition shadow-sm"
+                          Fee: ₹{paymentAmount} ({paymentStatus})
+                        </span>
+
+                        <span
+                          className={`text-xs px-2.5 py-1 rounded-lg font-semibold border ${
+                            isSelectedForR3
+                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                              : isRejected
+                              ? 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                              : 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30'
+                          }`}
                         >
-                          Select for Round 3
-                        </button>
+                          {isSelectedForR3
+                            ? 'Shortlisted for Grand Finale'
+                            : isRejected
+                            ? 'Not Selected'
+                            : 'Pending Review'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Proposal Title & Rejection Reason */}
+                    <div>
+                      <h3 className="text-base font-bold text-white">{sub.title || 'Round 2 Technical Proposal'}</h3>
+                      {sub.abstract && (
+                        <p className="text-xs text-slate-300 mt-1 line-clamp-2">{sub.abstract}</p>
+                      )}
+                      {isRejected && sub.rejectionReason && (
+                        <div className="mt-2 p-2.5 bg-rose-950/30 border border-rose-800/40 rounded-xl text-xs text-rose-300">
+                          <strong>Rejection Feedback:</strong> {sub.rejectionReason}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Both Files Together: PDF and Payment Screenshot */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      {/* File 1: Proposal PDF */}
+                      <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center space-x-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 flex-shrink-0">
+                            <FileText className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-[11px] font-bold text-white block truncate">
+                              {proposalFilename}
+                            </span>
+                            <span className="text-[10px] text-slate-400 block">
+                              Proposal PDF {sub.fileSize ? `(${(sub.fileSize / (1024 * 1024)).toFixed(2)} MB)` : ''}
+                            </span>
+                          </div>
+                        </div>
+
                         <button
-                          onClick={() => handleEvaluateRound2(team._id, 'Not Selected')}
-                          className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-sm"
+                          type="button"
+                          onClick={() => handleDownloadR2Proposal(sub._id, proposalFilename)}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-indigo-300 text-xs font-semibold flex items-center gap-1 transition flex-shrink-0"
+                          title="Download Proposal PDF"
                         >
-                          Not Selected
+                          <Download className="w-3.5 h-3.5" />
+                          <span>PDF</span>
                         </button>
                       </div>
+
+                      {/* File 2: Payment Screenshot */}
+                      <div className="bg-slate-800/50 border border-slate-700/60 rounded-xl p-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center space-x-2.5 min-w-0">
+                          <div
+                            className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 flex-shrink-0 cursor-pointer overflow-hidden"
+                            onClick={() => setScreenshotModalData({ subId: sub._id, teamName: team.name || team.teamName, url: screenshotUrl })}
+                            title="Click to view full screenshot"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-[11px] font-bold text-white block truncate">
+                              {sub.paymentScreenshot?.fileName || sub.payment?.paymentScreenshot?.fileName || 'Payment_Proof.png'}
+                            </span>
+                            <span className="text-[10px] text-slate-400 block">
+                              Payment Receipt • ₹{paymentAmount}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setScreenshotModalData({ subId: sub._id, teamName: team.name || team.teamName, url: screenshotUrl })}
+                            className="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold flex items-center gap-1 transition"
+                            title="View Screenshot"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadR2Screenshot(sub._id, 'Payment_Screenshot.png')}
+                            className="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-emerald-300 text-xs font-semibold flex items-center gap-1 transition"
+                            title="Download Screenshot"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Actions Row */}
+                    <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-800/80">
+                      <button
+                        onClick={() => setSelectedR2Submission(sub)}
+                        className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition flex items-center space-x-1.5"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Inspect Details</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleEvaluateRound2(team._id, 'Selected for Round 3')}
+                        disabled={!!actionLoading[team._id]}
+                        className="inline-flex items-center px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold transition shadow-sm"
+                      >
+                        {actionLoading[team._id] === 'advance' ? (
+                          <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                        ) : (
+                          <Check className="w-3.5 h-3.5 mr-1.5" />
+                        )}
+                        <span>{isSelectedForR3 ? 'Shortlisted for Grand Finale' : 'Select for Round 3'}</span>
+                      </button>
+
+                      <button
+                        onClick={() => setRejectModalTeam({ teamId: team._id, teamName: team.name || team.teamName || 'Team' })}
+                        disabled={!!actionLoading[team._id]}
+                        className="inline-flex items-center px-3.5 py-1.5 rounded-xl bg-rose-600/80 hover:bg-rose-600 disabled:opacity-40 text-white text-xs font-bold transition shadow-sm"
+                      >
+                        {actionLoading[team._id] === 'reject2' ? (
+                          <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                        ) : (
+                          <X className="w-3.5 h-3.5 mr-1.5" />
+                        )}
+                        <span>Not Selected</span>
+                      </button>
                     </div>
                   </div>
                 );
@@ -1576,14 +2033,113 @@ export default function AdminRoundManagement() {
             </div>
           )}
 
-          {/* Detailed Round 2 Modal */}
+          {/* Rejection Reason Modal */}
+          {rejectModalTeam && (
+            <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                  <h3 className="text-base font-bold text-white flex items-center gap-2">
+                    <XCircle className="w-5 h-5 text-rose-500" />
+                    <span>Reject Team — {rejectModalTeam.teamName}</span>
+                  </h3>
+                  <button onClick={() => setRejectModalTeam(null)} className="text-slate-400 hover:text-white">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <p className="text-xs text-slate-300">
+                  Mark this team as Not Selected for Round 3. This status will immediately update on the student portal and send an outcome notification.
+                </p>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-300 block">
+                    Optional Rejection Reason / Constructive Feedback:
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={rejectionReasonInput}
+                    onChange={(e) => setRejectionReasonInput(e.target.value)}
+                    placeholder="e.g. Incomplete architecture diagrams, or missing target user evaluation..."
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
+                  <button
+                    onClick={() => {
+                      setRejectModalTeam(null);
+                      setRejectionReasonInput('');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => handleEvaluateRound2(rejectModalTeam.teamId, 'Not Selected', rejectionReasonInput)}
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-md shadow-rose-600/30"
+                  >
+                    Confirm Rejection
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Screenshot Preview Modal */}
+          {screenshotModalData && (
+            <div
+              className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+              onClick={() => setScreenshotModalData(null)}
+            >
+              <div
+                className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-white">Payment Screenshot</h3>
+                    <p className="text-xs text-slate-400">{screenshotModalData.teamName}</p>
+                  </div>
+                  <button onClick={() => setScreenshotModalData(null)} className="text-slate-400 hover:text-white">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="bg-slate-950 p-2 rounded-xl border border-slate-800 flex items-center justify-center max-h-[60vh] overflow-hidden">
+                  <img
+                    src={screenshotModalData.url}
+                    alt="Payment Screenshot"
+                    className="max-h-[55vh] object-contain rounded"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                  <button
+                    onClick={() => handleDownloadR2Screenshot(screenshotModalData.subId, 'Payment_Proof.png')}
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-400 text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Image</span>
+                  </button>
+                  <button
+                    onClick={() => setScreenshotModalData(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Detailed Round 2 Inspect Modal */}
           {selectedR2Submission && (
-            <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+            <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
               <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl my-8 space-y-5">
                 <div className="flex items-start justify-between pb-3 border-b border-slate-800">
                   <div>
                     <span className="font-mono text-xs font-bold text-indigo-400">
-                      {selectedR2Submission.team?.teamId} — {selectedR2Submission.team?.teamName}
+                      {selectedR2Submission.team?.teamCode || selectedR2Submission.team?.teamId} — {selectedR2Submission.team?.name || selectedR2Submission.team?.teamName}
                     </span>
                     <h2 className="text-xl font-bold text-white mt-1">{selectedR2Submission.title}</h2>
                   </div>
@@ -1592,42 +2148,101 @@ export default function AdminRoundManagement() {
                   </button>
                 </div>
 
-                <div className="space-y-3 text-xs">
+                <div className="space-y-4 text-xs">
+                  {/* Both Files Section */}
                   <div>
-                    <h4 className="font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                      Implementation Approach
+                    <h4 className="font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                      Submitted Deliverables (Both Inspected Together)
                     </h4>
-                    <div className="bg-slate-800/40 p-3 rounded-xl border border-slate-800 text-slate-200 whitespace-pre-wrap">
-                      {selectedR2Submission.implementationApproach || 'No approach notes provided.'}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/60 flex items-center justify-between">
+                        <div className="flex items-center gap-2 truncate">
+                          <FileText className="w-4 h-4 text-indigo-400 shrink-0" />
+                          <span className="font-semibold text-white truncate">
+                            {selectedR2Submission.fileName || 'Proposal.pdf'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadR2Proposal(selectedR2Submission._id, selectedR2Submission.fileName)}
+                          className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shrink-0 ml-2"
+                        >
+                          Download PDF
+                        </button>
+                      </div>
+
+                      <div className="bg-slate-800/60 p-3 rounded-xl border border-slate-700/60 flex items-center justify-between">
+                        <div className="flex items-center gap-2 truncate">
+                          <Eye className="w-4 h-4 text-emerald-400 shrink-0" />
+                          <span className="font-semibold text-white truncate">
+                            Payment Screenshot
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                          <button
+                            type="button"
+                            onClick={() => setScreenshotModalData({ subId: selectedR2Submission._id, teamName: selectedR2Submission.team?.name, url: getApiUrl(`/submissions/${selectedR2Submission._id}/screenshot?token=${encodeURIComponent(localStorage.getItem('token') || '')}`) })}
+                            className="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold"
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadR2Screenshot(selectedR2Submission._id, 'Payment_Proof.png')}
+                            className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                          >
+                            Download
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  <div>
-                    <h4 className="font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                      Technical Architecture
-                    </h4>
-                    <div className="bg-slate-800/40 p-3 rounded-xl border border-slate-800 text-slate-200 whitespace-pre-wrap">
-                      {selectedR2Submission.technicalArchitecture || 'No architecture notes provided.'}
-                    </div>
-                  </div>
-
-                  {selectedR2Submission.demoLink && (
+                  {/* Comments / Notes */}
+                  {selectedR2Submission.comments && (
                     <div>
-                      <h4 className="font-semibold uppercase tracking-wider text-slate-400 mb-1">Demo / Repo Link</h4>
-                      <a
-                        href={selectedR2Submission.demoLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-indigo-400 underline font-mono flex items-center gap-1"
-                      >
-                        <span>{selectedR2Submission.demoLink}</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
+                      <h4 className="font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        Team Notes / Remarks
+                      </h4>
+                      <div className="bg-slate-800/40 p-3 rounded-xl border border-slate-800 text-slate-200 whitespace-pre-wrap">
+                        {selectedR2Submission.comments}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Rejection Reason if any */}
+                  {selectedR2Submission.rejectionReason && (
+                    <div>
+                      <h4 className="font-semibold uppercase tracking-wider text-rose-400 mb-1">
+                        Rejection Reason
+                      </h4>
+                      <div className="bg-rose-950/30 p-3 rounded-xl border border-rose-800/40 text-rose-200 whitespace-pre-wrap">
+                        {selectedR2Submission.rejectionReason}
+                      </div>
                     </div>
                   )}
                 </div>
 
-                <div className="flex justify-end pt-3 border-t border-slate-800">
+                <div className="flex items-center justify-between pt-3 border-t border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleEvaluateRound2(selectedR2Submission.team?._id, 'Selected for Round 3')}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow"
+                    >
+                      Select for Round 3
+                    </button>
+                    <button
+                      onClick={() => {
+                        const t = selectedR2Submission.team;
+                        setSelectedR2Submission(null);
+                        setRejectModalTeam({ teamId: t?._id, teamName: t?.name || t?.teamName || 'Team' });
+                      }}
+                      className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow"
+                    >
+                      Not Selected
+                    </button>
+                  </div>
+
                   <button
                     onClick={() => setSelectedR2Submission(null)}
                     className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold"
@@ -1734,11 +2349,25 @@ export default function AdminRoundManagement() {
 
           {/* Finalists & Awards Directory */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-            <div className="flex items-center space-x-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider">
-              <Award className="w-4 h-4" />
-              <span>Round 3 Qualifiers & Finalist Awards</span>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <div className="flex items-center space-x-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider">
+                  <Award className="w-4 h-4" />
+                  <span>Round 3 Qualifiers & Finalist Awards</span>
+                </div>
+                <h2 className="text-lg font-bold text-white">Designate Finalists & Final Standings</h2>
+              </div>
+              {round3Teams.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleAssignRunnerRewardToBalanceTeams}
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold transition shadow-md shadow-purple-600/20 flex items-center space-x-2 w-fit cursor-pointer active:scale-95"
+                >
+                  <Award className="w-4 h-4" />
+                  <span>Assign Runner Reward to Balance Teams</span>
+                </button>
+              )}
             </div>
-            <h2 className="text-lg font-bold text-white">Designate Finalists & Final Standings</h2>
 
             {round3Teams.length === 0 ? (
               <div className="py-8 text-center text-slate-500 text-xs">
@@ -1752,7 +2381,7 @@ export default function AdminRoundManagement() {
                       <th className="p-3">Team</th>
                       <th className="p-3">Domain</th>
                       <th className="p-3">College</th>
-                      <th className="p-3">Status</th>
+                      <th className="p-3">Status & Award</th>
                       <th className="p-3 text-right">Award Action</th>
                     </tr>
                   </thead>
@@ -1771,21 +2400,38 @@ export default function AdminRoundManagement() {
                         <td className="p-3">{t.domain}</td>
                         <td className="p-3 text-slate-400">{t.college}</td>
                         <td className="p-3">
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/10 text-purple-300 border border-purple-500/30">
-                            {t.status === 'Finalist' ? 'Official Finalist' : 'Round 3 Qualified'}
-                          </span>
+                          <div className="flex flex-col gap-1">
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/10 text-purple-300 border border-purple-500/30 w-fit">
+                              {t.status === 'Finalist' ? 'Official Finalist' : 'Round 3 Qualified'}
+                            </span>
+                            {t.award && (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-bold border w-fit ${
+                                  t.award.includes('1st')
+                                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                    : t.award.includes('2nd')
+                                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                                    : t.award.includes('3rd')
+                                    ? 'bg-amber-600/20 text-amber-400 border-amber-600/40'
+                                    : 'bg-purple-600/20 text-purple-300 border-purple-600/40'
+                                }`}
+                              >
+                                🏆 {t.award}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="p-3 text-right">
                           <button
                             onClick={() => {
                               setAwardModalTeam(t);
                               setIsFinalistCheck(true);
-                              setAwardText('Winner');
+                              setAwardText(t.award || '1st Prize');
                             }}
                             className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition shadow-sm flex items-center space-x-1.5 ml-auto"
                           >
                             <Award className="w-3.5 h-3.5" />
-                            <span>Assign Award</span>
+                            <span>{t.award ? 'Update Award' : 'Assign Award'}</span>
                           </button>
                         </td>
                       </tr>
@@ -1834,11 +2480,11 @@ export default function AdminRoundManagement() {
                       onChange={(e) => setAwardText(e.target.value)}
                       className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     >
-                      <option value="Winner">Winner (1st Place)</option>
-                      <option value="First Runner-Up">First Runner-Up (2nd Place)</option>
-                      <option value="Second Runner-Up">Second Runner-Up (3rd Place)</option>
+                      <option value="1st Prize">1st Prize (₹10,000 Champion)</option>
+                      <option value="2nd Prize">2nd Prize (₹5,000)</option>
+                      <option value="3rd Prize">3rd Prize (₹3,000)</option>
+                      <option value="Runner Reward">Runner Reward (Balance Teams)</option>
                       <option value="Special Mention">Special Mention / Best Innovation</option>
-                      <option value="Finalist Qualifier">Finalist Qualifier</option>
                     </select>
                   </div>
                 </div>

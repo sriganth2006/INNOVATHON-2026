@@ -9,7 +9,7 @@
     "seed": "node src/seed/seed.js"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.19.0"
   },
   "dependencies": {
     "@json2csv/node": "^7.0.8",

@@ -2,7 +2,7 @@
  * uploadMiddleware.js — Multer configuration for file uploads:
  * 1. Round 1 concept document (10 MB max, PDF only) -> uploads/submissions/round1/
  * 2. Round 2 technical document/archive (25 MB max, PDF/PPTX/DOCX/DOC/PPT/ZIP) -> uploads/submissions/round2/
- * 3. Payment QR code image (5 MB max, PNG/JPG/JPEG/WEBP) -> uploads/settings/qr/
+ * 3. Payment QR code image (15 MB max, PNG/JPG/JPEG/WEBP) -> uploads/settings/qr/
  * 4. Payment proof screenshot (5 MB max, PNG/JPG/JPEG/WEBP) -> uploads/payments/
  */
 
@@ -61,6 +61,9 @@ const multerRound1 = multer({
 });
 
 function uploadConceptDocument(req, res, next) {
+  if (!req.is('multipart/form-data')) {
+    return next();
+  }
   multerRound1.single('document')(req, res, (err) => {
     if (err) {
       if (err instanceof multer.MulterError) {
@@ -75,42 +78,41 @@ function uploadConceptDocument(req, res, next) {
   });
 }
 
-// ── 2. Round 2 Technical Document (PDF, PPTX, DOCX, DOC, PPT, ZIP, 25MB) ───────
+// ── 2. Round 2 Technical Document (PDF only, 25MB) ───────────────────────────
 const round2Storage = createDiskStorage(UPLOAD_ROUND2_DIR, 'tech');
-const ALLOWED_R2_EXTS = ['.pdf', '.pptx', '.docx', '.doc', '.ppt', '.zip'];
+const ALLOWED_R2_EXTS = ['.pdf'];
 const ALLOWED_R2_MIMES = [
   'application/pdf',
   'application/x-pdf',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/msword',
-  'application/vnd.ms-powerpoint',
-  'application/zip',
-  'application/x-zip-compressed',
-  'application/octet-stream', // common for zip on windows
 ];
 
 function round2Filter(req, file, cb) {
   const ext = path.extname(file.originalname).toLowerCase();
   const mime = (file.mimetype || '').toLowerCase();
 
-  if (ALLOWED_R2_EXTS.includes(ext) && (ALLOWED_R2_MIMES.includes(mime) || ext === '.zip')) {
+  if (ALLOWED_R2_EXTS.includes(ext) && ALLOWED_R2_MIMES.includes(mime)) {
     return cb(null, true);
   }
 
-  const err = new Error('Invalid file type. Allowed formats: PDF, PPTX, DOCX, DOC, PPT, ZIP.');
+  const err = new Error('Invalid file type. Only PDF documents (.pdf) are permitted.');
   err.code = 'INVALID_FILE_TYPE';
   return cb(err, false);
 }
 
 const multerRound2 = multer({
   storage: round2Storage,
-  limits: { fileSize: 25 * 1024 * 1024, files: 1 }, // 25 MB limit
+  limits: { fileSize: 25 * 1024 * 1024, files: 5 }, // 25 MB limit
   fileFilter: round2Filter,
 });
 
+const uploadRound2Fields = multerRound2.fields([
+  { name: 'document', maxCount: 1 },
+  { name: 'pdfFile', maxCount: 1 },
+  { name: 'file', maxCount: 1 },
+]);
+
 function uploadRound2Document(req, res, next) {
-  multerRound2.single('document')(req, res, (err) => {
+  uploadRound2Fields(req, res, (err) => {
     if (err) {
       if (err instanceof multer.MulterError) {
         if (err.code === 'LIMIT_FILE_SIZE') {
@@ -119,6 +121,95 @@ function uploadRound2Document(req, res, next) {
         return sendError(res, `Upload error: ${err.message}`, null, 400);
       }
       return sendError(res, err.message || 'File upload failed.', null, 400);
+    }
+    // Normalize uploaded file from any of the accepted field names
+    if (req.files) {
+      req.file =
+        req.files.document?.[0] ||
+        req.files.pdfFile?.[0] ||
+        req.files.file?.[0] ||
+        null;
+    }
+    next();
+  });
+}
+
+// ── 2B. Round 2 Technical Document + Payment Screenshot Combined ───────────────
+const round2CombinedStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    if (file.fieldname === 'screenshot' || file.fieldname === 'paymentScreenshot') {
+      cb(null, UPLOAD_PAYMENT_DIR);
+    } else {
+      cb(null, UPLOAD_ROUND2_DIR);
+    }
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}`;
+    const prefix =
+      file.fieldname === 'screenshot' || file.fieldname === 'paymentScreenshot' ? 'pay' : 'tech';
+    cb(null, `${prefix}-${uniqueSuffix}${ext}`);
+  },
+});
+
+function round2CombinedFilter(req, file, cb) {
+  const ext = path.extname(file.originalname).toLowerCase();
+  const mime = (file.mimetype || '').toLowerCase();
+
+  if (file.fieldname === 'screenshot' || file.fieldname === 'paymentScreenshot') {
+    if (ALLOWED_IMG_EXTS.includes(ext) && ALLOWED_IMG_MIMES.includes(mime)) {
+      return cb(null, true);
+    }
+    const err = new Error(
+      'Invalid payment screenshot. Only PNG, JPG, JPEG, and WEBP images are permitted.'
+    );
+    err.code = 'INVALID_FILE_TYPE';
+    return cb(err, false);
+  }
+
+  if (ALLOWED_R2_EXTS.includes(ext) && ALLOWED_R2_MIMES.includes(mime)) {
+    return cb(null, true);
+  }
+  const err = new Error('Invalid document file. Only PDF documents (.pdf) are permitted for Round 2 proposal.');
+  err.code = 'INVALID_FILE_TYPE';
+  return cb(err, false);
+}
+
+const multerRound2Combined = multer({
+  storage: round2CombinedStorage,
+  limits: { fileSize: 25 * 1024 * 1024, files: 5 },
+  fileFilter: round2CombinedFilter,
+});
+
+const uploadRound2CombinedFields = multerRound2Combined.fields([
+  { name: 'document', maxCount: 1 },
+  { name: 'pdfFile', maxCount: 1 },
+  { name: 'file', maxCount: 1 },
+  { name: 'screenshot', maxCount: 1 },
+  { name: 'paymentScreenshot', maxCount: 1 },
+]);
+
+function uploadRound2WithPayment(req, res, next) {
+  uploadRound2CombinedFields(req, res, (err) => {
+    if (err) {
+      if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return sendError(res, 'File size exceeds maximum allowed limit of 25 MB.', null, 400);
+        }
+        return sendError(res, `Upload error: ${err.message}`, null, 400);
+      }
+      return sendError(res, err.message || 'File upload failed.', null, 400);
+    }
+    if (req.files) {
+      req.file =
+        req.files.document?.[0] ||
+        req.files.pdfFile?.[0] ||
+        req.files.file?.[0] ||
+        null;
+      req.screenshotFile =
+        req.files.screenshot?.[0] ||
+        req.files.paymentScreenshot?.[0] ||
+        null;
     }
     next();
   });
@@ -145,7 +236,7 @@ function imageFilter(req, file, cb) {
 const qrStorage = createDiskStorage(UPLOAD_QR_DIR, 'qr');
 const multerQr = multer({
   storage: qrStorage,
-  limits: { fileSize: 5 * 1024 * 1024, files: 1 }, // 5 MB
+  limits: { fileSize: 15 * 1024 * 1024, files: 1 }, // 15 MB
   fileFilter: imageFilter,
 });
 
@@ -154,7 +245,7 @@ function uploadPaymentQr(req, res, next) {
     if (err) {
       if (err instanceof multer.MulterError) {
         if (err.code === 'LIMIT_FILE_SIZE') {
-          return sendError(res, 'QR image size exceeds 5 MB limit.', null, 400);
+          return sendError(res, 'QR image size exceeds 15 MB limit.', null, 400);
         }
         return sendError(res, `Upload error: ${err.message}`, null, 400);
       }
@@ -224,6 +315,7 @@ function uploadGuidelinesFile(req, res, next) {
 module.exports = {
   uploadConceptDocument,
   uploadRound2Document,
+  uploadRound2WithPayment,
   uploadPaymentQr,
   uploadPaymentScreenshot,
   uploadGuidelinesFile,

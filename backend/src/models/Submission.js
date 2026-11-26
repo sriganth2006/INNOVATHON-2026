@@ -48,19 +48,19 @@ const submissionSchema = new mongoose.Schema(
 
     // ── Round 1 fields ──────────────────────────────────────────────────────
     /** Project title */
-    title: { type: String, trim: true, required: true },
+    title: { type: String, trim: true, default: 'Idea Submission' },
 
     /** Executive abstract */
     abstract: { type: String, trim: true, required: true },
 
-    /** Problem being addressed */
-    problemStatement: { type: String, trim: true, required: true },
+    /** Problem being addressed (optional for manual abstract submission) */
+    problemStatement: { type: String, trim: true, default: '' },
 
-    /** Proposed solution description */
-    proposedSolution: { type: String, trim: true, required: true },
+    /** Proposed solution description (optional for manual abstract submission) */
+    proposedSolution: { type: String, trim: true, default: '' },
 
-    /** Technology stack */
-    techStack: { type: String, trim: true, required: true },
+    /** Technology stack (optional for manual abstract submission) */
+    techStack: { type: String, trim: true, default: '' },
 
     /** Google Drive alternative link */
     driveLink: { type: String, trim: true, default: null },
@@ -90,6 +90,12 @@ const submissionSchema = new mongoose.Schema(
     // ── Uploaded files ──────────────────────────────────────────────────────
     files: [fileSchema],
 
+    /** Payment screenshot submitted with Round 2 proposal */
+    paymentScreenshot: fileSchema,
+
+    /** Optional rejection reason entered by Admin */
+    rejectionReason: { type: String, trim: true, default: '' },
+
     // ── Mentor feedback (populated after review) ────────────────────────────
     mentorFeedback: [mentorFeedbackSchema],
 
@@ -102,6 +108,12 @@ const submissionSchema = new mongoose.Schema(
 
     /** User who made the submission (team leader) */
     submittedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+
+    /** Team leader ID */
+    teamLeader: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
     },

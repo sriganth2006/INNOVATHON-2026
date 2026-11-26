@@ -41,14 +41,19 @@ export const teamService = {
     return res.data;
   },
 
+  addMember: async (memberData, teamId) => {
+    const url = teamId ? `/teams/${teamId}/members` : '/teams/members';
+    const res = await api.post(url, memberData);
+    return res.data;
+  },
+
   updateDomain: async (domain) => {
     const res = await api.put('/teams/domain', { domain });
     return res.data;
   },
 
-  // Mentor Teams View
-  getMentorTeams: async () => {
-    const res = await api.get('/mentor/teams');
+  updateMentor: async (mentorData) => {
+    const res = await api.put('/teams/mentor', mentorData);
     return res.data;
   },
 
@@ -63,8 +68,13 @@ export const teamService = {
     return res.data;
   },
 
-  reassignTeamMentor: async (teamId, mentorId) => {
-    const res = await api.patch(`/admin/teams/${teamId}/mentor`, { mentorId });
+  reassignTeamMentor: async (teamId, mentorData) => {
+    const payload = typeof mentorData === 'string' ? { mentorId: mentorData } : mentorData;
+    const res = await api.patch(`/admin/teams/${teamId}/mentor`, payload);
+    return res.data;
+  },
+  updateAdminTeamMentor: async (teamId, mentorData) => {
+    const res = await api.patch(`/admin/teams/${teamId}/mentor`, mentorData);
     return res.data;
   },
 };

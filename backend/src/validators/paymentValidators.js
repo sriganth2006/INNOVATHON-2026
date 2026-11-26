@@ -66,8 +66,13 @@ const evaluateRound2Validator = [
     .notEmpty()
     .withMessage('Team ID is required for each entry'),
   body('teams.*.action')
-    .isIn(['advance', 'reject'])
-    .withMessage("Action must be either 'advance' or 'reject'"),
+    .isIn(['advance', 'shortlist', 'reject'])
+    .withMessage("Action must be 'advance', 'shortlist', or 'reject'"),
+  body('teams.*.rejectionReason')
+    .optional({ checkFalsy: true })
+    .trim()
+    .isLength({ max: 1000 })
+    .withMessage('Rejection reason cannot exceed 1000 characters'),
   body('teams.*.paymentAmount')
     .custom((val) => {
       if (val !== undefined && val !== null) {
@@ -90,39 +95,34 @@ const evaluateRound2Validator = [
 
 const round2SubmissionValidator = [
   body('languages')
+    .optional({ checkFalsy: true })
     .trim()
-    .notEmpty()
-    .withMessage('Programming languages used are required')
-    .isLength({ min: 2, max: 300 })
-    .withMessage('Languages must be between 2 and 300 characters'),
+    .isLength({ max: 500 })
+    .withMessage('Languages cannot exceed 500 characters'),
 
   body('frameworks')
+    .optional({ checkFalsy: true })
     .trim()
-    .notEmpty()
-    .withMessage('Frameworks and libraries are required')
-    .isLength({ min: 2, max: 300 })
-    .withMessage('Frameworks must be between 2 and 300 characters'),
+    .isLength({ max: 500 })
+    .withMessage('Frameworks cannot exceed 500 characters'),
 
   body('toolsTechnologies')
+    .optional({ checkFalsy: true })
     .trim()
-    .notEmpty()
-    .withMessage('Tools and technologies are required')
-    .isLength({ min: 2, max: 500 })
-    .withMessage('Tools & technologies must be between 2 and 500 characters'),
+    .isLength({ max: 500 })
+    .withMessage('Tools & technologies cannot exceed 500 characters'),
 
   body('implementationApproach')
+    .optional({ checkFalsy: true })
     .trim()
-    .notEmpty()
-    .withMessage('Implementation approach is required')
-    .isLength({ min: 20, max: 3000 })
-    .withMessage('Implementation approach must be between 20 and 3,000 characters'),
+    .isLength({ max: 3000 })
+    .withMessage('Implementation approach cannot exceed 3,000 characters'),
 
   body('technicalArchitecture')
+    .optional({ checkFalsy: true })
     .trim()
-    .notEmpty()
-    .withMessage('Technical architecture overview is required')
-    .isLength({ min: 20, max: 3000 })
-    .withMessage('Technical architecture must be between 20 and 3,000 characters'),
+    .isLength({ max: 3000 })
+    .withMessage('Technical architecture cannot exceed 3,000 characters'),
 
   body('driveLink')
     .optional({ checkFalsy: true })

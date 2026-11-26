@@ -73,7 +73,6 @@ export const AuthProvider = ({ children }) => {
   const isAuthenticated = Boolean(token && user);
   const isStudent = user?.role === 'student';
   const isAdmin = user?.role === 'admin';
-  const isMentor = user?.role === 'mentor';
 
   return (
     <AuthContext.Provider
@@ -87,7 +86,6 @@ export const AuthProvider = ({ children }) => {
         isAuthenticated,
         isStudent,
         isAdmin,
-        isMentor,
       }}
     >
       {children}

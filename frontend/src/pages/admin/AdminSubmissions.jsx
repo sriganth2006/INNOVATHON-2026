@@ -37,7 +37,7 @@ import {
 } from 'lucide-react';
 
 const OFFICIAL_DOMAINS = [
-  'AI and Intelligent Automation',
+  'Agentic AI',
   'Smart Campus and Education',
   'Business and Industry 4.0',
   'Social Impact and Sustainability',
@@ -226,13 +226,13 @@ export default function AdminSubmissions() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-6 rounded-3xl shadow-lg">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#151E34] border border-slate-800 p-6 rounded-3xl shadow-sm">
         <div>
-          <div className="flex items-center space-x-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider mb-1">
+          <div className="flex items-center space-x-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-1">
             <FileText className="w-4 h-4" />
             <span>Submission Evaluation Hub</span>
           </div>
-          <h1 className="text-2xl font-black text-white tracking-tight">Rounds & Submissions</h1>
+          <h1 className="text-2xl font-black text-white tracking-tight">Rounds &amp; Submissions</h1>
           <p className="text-xs text-slate-400 mt-1 max-w-2xl">
             Unified directory to review, inspect, and bulk-download team project files across all three hackathon rounds.
           </p>
@@ -241,7 +241,7 @@ export default function AdminSubmissions() {
           <button
             onClick={handleBulkDownload}
             disabled={downloadingZip || loading}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-bold shadow-lg shadow-indigo-600/30 transition"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 disabled:opacity-40 text-white text-xs font-bold shadow-md shadow-cyan-500/25 transition"
             title={`Download all available Round ${activeRound} files organized by team in one ZIP archive`}
           >
             <FolderArchive className={`w-4 h-4 ${downloadingZip ? 'animate-bounce' : ''}`} />
@@ -259,16 +259,16 @@ export default function AdminSubmissions() {
           <button
             onClick={() => fetchSubmissions(pagination.page)}
             disabled={loading}
-            className="inline-flex items-center px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition"
+            className="inline-flex items-center px-3.5 py-2.5 rounded-xl bg-[#0A0F1D] hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-semibold transition"
           >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
             <span>Refresh</span>
           </button>
         </div>
       </div>
 
       {/* Unified Multi-Round Navigation Tabs */}
-      <div className="flex p-1.5 space-x-1.5 bg-slate-900/90 border border-slate-800 rounded-2xl backdrop-blur-sm">
+      <div className="flex p-1.5 space-x-1.5 bg-[#0A0F1D] border border-slate-800 rounded-2xl">
         {ROUND_TABS.map((tab) => {
           const isActive = activeRound === tab.round;
           return (
@@ -277,12 +277,12 @@ export default function AdminSubmissions() {
               onClick={() => handleTabChange(tab.round)}
               className={`flex-1 py-3 px-4 text-xs font-bold rounded-xl transition-all duration-200 flex items-center justify-center gap-2 ${
                 isActive
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                  ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-md shadow-cyan-500/20'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
               }`}
             >
               <span className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-black ${
-                isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400'
+                isActive ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-800 text-slate-400'
               }`}>
                 {tab.round}
               </span>
@@ -294,21 +294,21 @@ export default function AdminSubmissions() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
+      <div className="bg-[#151E34] border border-slate-800 p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
         <form onSubmit={handleSearchSubmit} className="flex-1 flex items-center space-x-2">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search by Team ID (INN-2026-...) or Team Name..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-9 pr-4 py-2 bg-[#0A0F1D] border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
             />
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white text-xs font-semibold transition shadow-sm"
           >
             Search
           </button>
@@ -319,7 +319,7 @@ export default function AdminSubmissions() {
           <select
             value={selectedDomain}
             onChange={(e) => setSelectedDomain(e.target.value)}
-            className="bg-slate-800 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="bg-[#0A0F1D] border border-slate-700 text-xs text-white rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-400"
           >
             <option value="">All Streams / Domains</option>
             {domainOptions.map((d) => (
@@ -333,7 +333,7 @@ export default function AdminSubmissions() {
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="bg-slate-800 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="bg-[#0A0F1D] border border-slate-700 text-xs text-white rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-400"
           >
             <option value="">All Statuses</option>
             <option value="Under Review">Under Review</option>
@@ -345,10 +345,10 @@ export default function AdminSubmissions() {
       </div>
 
       {/* Submissions Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+      <div className="bg-[#151E34] border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-slate-800/80 uppercase tracking-wider text-[11px] font-semibold text-slate-400 border-b border-slate-800">
+            <thead className="bg-[#0A0F1D] uppercase tracking-wider text-[11px] font-semibold text-slate-400 border-b border-slate-800">
               <tr>
                 <th className="py-3.5 px-4">Team Name</th>
                 <th className="py-3.5 px-4">Team Leader</th>
@@ -358,11 +358,11 @@ export default function AdminSubmissions() {
                 <th className="py-3.5 px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan="6" className="py-16 text-center text-slate-500">
-                    <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+                  <td colSpan="6" className="py-16 text-center text-slate-400">
+                    <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
                     Loading Round {activeRound} submissions...
                   </td>
                 </tr>
@@ -371,8 +371,8 @@ export default function AdminSubmissions() {
                   <td colSpan="6" className="py-16 text-center">
                     {activeRound === 3 ? (
                       <div className="max-w-md mx-auto space-y-2 text-slate-400">
-                        <Users className="w-10 h-10 text-indigo-400 mx-auto mb-2 opacity-80" />
-                        <p className="text-sm font-bold text-slate-200">
+                        <Users className="w-10 h-10 text-cyan-400 mx-auto mb-2 opacity-80" />
+                        <p className="text-sm font-bold text-white">
                           No Round 3 Submissions Found
                         </p>
                         <p className="text-xs text-slate-400 leading-relaxed">
@@ -382,8 +382,8 @@ export default function AdminSubmissions() {
                     ) : (
                       <div className="max-w-sm mx-auto space-y-1 text-slate-400">
                         <FileText className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-                        <p className="text-sm font-semibold text-slate-300">No submissions found</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-sm font-semibold text-white">No submissions found</p>
+                        <p className="text-xs text-slate-400">
                           No submissions matched your filter criteria for Round {activeRound}.
                         </p>
                       </div>
@@ -397,14 +397,14 @@ export default function AdminSubmissions() {
                   const hasDrive = !!sub.driveLink;
 
                   return (
-                    <tr key={sub._id} className="hover:bg-slate-800/60 transition">
+                    <tr key={sub._id} className="hover:bg-slate-800/40 transition">
                       {/* Team Name */}
                       <td className="py-3.5 px-4">
                         <div className="font-bold text-white text-sm">
                           {sub.team?.teamName || sub.title || 'Untitled Team'}
                         </div>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <span className="font-mono text-[11px] text-indigo-400 font-semibold">
+                          <span className="font-mono text-[11px] text-cyan-400 font-semibold">
                             {sub.team?.teamId || 'TEAM'}
                           </span>
                           <span className="text-[11px] text-slate-400 truncate max-w-xs">
@@ -415,7 +415,7 @@ export default function AdminSubmissions() {
 
                       {/* Team Leader */}
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-200">
+                        <div className="font-semibold text-white">
                           {sub.team?.leader?.fullName || sub.submittedBy?.fullName || 'N/A'}
                         </div>
                         <div className="text-[11px] text-slate-400 truncate max-w-xs">
@@ -425,7 +425,7 @@ export default function AdminSubmissions() {
 
                       {/* Domain */}
                       <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
                           {sub.team?.domain || 'General'}
                         </span>
                       </td>
@@ -433,11 +433,11 @@ export default function AdminSubmissions() {
                       {/* Submission Status */}
                       <td className="py-3.5 px-4 text-center">
                         <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold border ${
                             sub.status === 'Shortlisted'
                               ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                               : sub.status === 'Feedback Provided'
-                              ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
+                              ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20'
                               : sub.status === 'Rejected'
                               ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                               : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
@@ -478,7 +478,7 @@ export default function AdminSubmissions() {
                         {/* View Submission */}
                         <button
                           onClick={() => setInspectingSub(sub)}
-                          className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition"
+                          className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-[#0A0F1D] hover:bg-slate-800 text-slate-300 text-xs font-semibold transition border border-slate-700"
                           title="View Submission Details"
                         >
                           <Eye className="w-3.5 h-3.5 mr-1 text-slate-400" />
@@ -490,7 +490,7 @@ export default function AdminSubmissions() {
                           <button
                             onClick={() => handleDownloadFile(sub._id, firstFile.originalName, 0)}
                             disabled={downloadingFileId === sub._id}
-                            className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold shadow-sm transition"
+                            className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 disabled:opacity-40 text-white text-xs font-semibold shadow-sm transition"
                             title={currentTabInfo.downloadLabel}
                           >
                             <Download className={`w-3.5 h-3.5 mr-1 ${downloadingFileId === sub._id ? 'animate-bounce' : ''}`} />
@@ -510,7 +510,7 @@ export default function AdminSubmissions() {
                             href={sub.driveLink}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-400 text-xs font-medium transition"
+                            className="inline-flex items-center px-2 py-1.5 rounded-lg bg-[#0A0F1D] hover:bg-slate-800 text-cyan-400 text-xs font-medium transition border border-slate-700"
                             title="Open Google Drive Link"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -527,7 +527,7 @@ export default function AdminSubmissions() {
 
         {/* Pagination Bar */}
         {pagination.pages > 1 && (
-          <div className="p-4 bg-slate-800/40 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+          <div className="p-4 bg-[#0A0F1D] border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
             <div>
               Showing page {pagination.page} of {pagination.pages} ({pagination.total} submissions)
             </div>
@@ -535,14 +535,14 @@ export default function AdminSubmissions() {
               <button
                 disabled={pagination.page <= 1}
                 onClick={() => fetchSubmissions(pagination.page - 1)}
-                className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300 transition"
+                className="px-3 py-1 rounded-lg bg-[#151E34] border border-slate-700 hover:bg-slate-800 disabled:opacity-40 text-slate-300 transition"
               >
                 Previous
               </button>
               <button
                 disabled={pagination.page >= pagination.pages}
                 onClick={() => fetchSubmissions(pagination.page + 1)}
-                className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300 transition"
+                className="px-3 py-1 rounded-lg bg-[#151E34] border border-slate-700 hover:bg-slate-800 disabled:opacity-40 text-slate-300 transition"
               >
                 Next
               </button>
@@ -553,26 +553,26 @@ export default function AdminSubmissions() {
 
       {/* ── Submission Details Inspection Modal ──────────────────────────────── */}
       {inspectingSub && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl space-y-6 my-8 text-white relative">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#151E34] border border-slate-800 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl space-y-6 my-8 text-white relative">
             {/* Modal Header */}
             <div className="flex items-start justify-between pb-4 border-b border-slate-800">
               <div>
                 <div className="flex items-center gap-2 mb-1.5">
-                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                     {inspectingSub.team?.teamId || 'TEAM'}
                   </span>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20">
                     Round {inspectingSub.round || activeRound}
                   </span>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
                     {inspectingSub.team?.domain || 'General'}
                   </span>
                 </div>
                 <h2 className="text-xl font-bold text-white tracking-tight">
                   {inspectingSub.team?.teamName || 'Untitled Team'}
                 </h2>
-                <p className="text-xs text-indigo-400 font-semibold mt-0.5">
+                <p className="text-xs text-cyan-400 font-semibold mt-0.5">
                   Project: "{inspectingSub.title}"
                 </p>
               </div>
@@ -586,7 +586,7 @@ export default function AdminSubmissions() {
 
             {/* Team Leader & Faculty Mentor Mini Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-800 space-y-1">
+              <div className="p-3.5 rounded-2xl bg-[#0A0F1D] border border-slate-800 space-y-1">
                 <span className="text-[10px] uppercase font-bold text-slate-400">Team Leader</span>
                 <p className="font-bold text-white text-sm">
                   {inspectingSub.team?.leader?.fullName || inspectingSub.submittedBy?.fullName || '—'}
@@ -599,7 +599,7 @@ export default function AdminSubmissions() {
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-slate-800/50 border border-slate-800 space-y-1">
+              <div className="p-3.5 rounded-2xl bg-[#0A0F1D] border border-slate-800 space-y-1">
                 <span className="text-[10px] uppercase font-bold text-slate-400">Faculty Mentor</span>
                 <p className="font-bold text-white text-sm">
                   {inspectingSub.team?.mentorName || inspectingSub.team?.mentor?.fullName || 'Not Assigned'}
@@ -622,7 +622,7 @@ export default function AdminSubmissions() {
                     <h4 className="font-bold uppercase tracking-wider text-[11px] text-slate-400 mb-1">
                       Executive Abstract
                     </h4>
-                    <p className="bg-slate-800/40 border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
+                    <p className="bg-[#0A0F1D] border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
                       {inspectingSub.abstract || 'No abstract provided.'}
                     </p>
                   </div>
@@ -632,7 +632,7 @@ export default function AdminSubmissions() {
                       <h4 className="font-bold uppercase tracking-wider text-[11px] text-slate-400 mb-1">
                         Problem Statement
                       </h4>
-                      <p className="bg-slate-800/40 border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
+                      <p className="bg-[#0A0F1D] border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
                         {inspectingSub.problemStatement}
                       </p>
                     </div>
@@ -643,7 +643,7 @@ export default function AdminSubmissions() {
                       <h4 className="font-bold uppercase tracking-wider text-[11px] text-slate-400 mb-1">
                         Proposed Solution
                       </h4>
-                      <p className="bg-slate-800/40 border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
+                      <p className="bg-[#0A0F1D] border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
                         {inspectingSub.proposedSolution}
                       </p>
                     </div>
@@ -654,7 +654,7 @@ export default function AdminSubmissions() {
                       <h4 className="font-bold uppercase tracking-wider text-[11px] text-slate-400 mb-1">
                         Tech Stack
                       </h4>
-                      <p className="bg-slate-800/40 border border-slate-800 p-3 rounded-xl text-indigo-300 font-mono">
+                      <p className="bg-[#0A0F1D] border border-slate-800 p-3 rounded-xl text-cyan-400 font-mono">
                         {inspectingSub.techStack}
                       </p>
                     </div>
@@ -670,7 +670,7 @@ export default function AdminSubmissions() {
                       <h4 className="font-bold uppercase tracking-wider text-[11px] text-slate-400 mb-1">
                         Technical Architecture
                       </h4>
-                      <p className="bg-slate-800/40 border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
+                      <p className="bg-[#0A0F1D] border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
                         {inspectingSub.technicalArchitecture}
                       </p>
                     </div>
@@ -681,7 +681,7 @@ export default function AdminSubmissions() {
                       <h4 className="font-bold uppercase tracking-wider text-[11px] text-slate-400 mb-1">
                         Implementation Approach
                       </h4>
-                      <p className="bg-slate-800/40 border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
+                      <p className="bg-[#0A0F1D] border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
                         {inspectingSub.implementationApproach}
                       </p>
                     </div>
@@ -689,15 +689,15 @@ export default function AdminSubmissions() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {inspectingSub.languages && (
-                      <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-800">
+                      <div className="p-3 rounded-xl bg-[#0A0F1D] border border-slate-800">
                         <span className="text-[10px] uppercase font-bold text-slate-400">Languages</span>
-                        <p className="font-mono text-indigo-300 mt-1">{inspectingSub.languages}</p>
+                        <p className="font-mono text-cyan-400 mt-1">{inspectingSub.languages}</p>
                       </div>
                     )}
                     {inspectingSub.frameworks && (
-                      <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-800">
+                      <div className="p-3 rounded-xl bg-[#0A0F1D] border border-slate-800">
                         <span className="text-[10px] uppercase font-bold text-slate-400">Frameworks</span>
-                        <p className="font-mono text-indigo-300 mt-1">{inspectingSub.frameworks}</p>
+                        <p className="font-mono text-cyan-400 mt-1">{inspectingSub.frameworks}</p>
                       </div>
                     )}
                   </div>
@@ -710,7 +710,7 @@ export default function AdminSubmissions() {
                   <h4 className="font-bold uppercase tracking-wider text-[11px] text-slate-400 mb-1">
                     Project Submission Notes
                   </h4>
-                  <p className="bg-slate-800/40 border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
+                  <p className="bg-[#0A0F1D] border border-slate-800 p-3 rounded-xl text-slate-300 leading-relaxed whitespace-pre-wrap">
                     {inspectingSub.abstract || inspectingSub.implementationApproach || 'Final on-campus project documentation.'}
                   </p>
                 </div>
@@ -718,10 +718,10 @@ export default function AdminSubmissions() {
 
               {/* Google Drive Link */}
               {inspectingSub.driveLink && (
-                <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-between">
+                <div className="p-3 rounded-xl bg-cyan-950/20 border border-cyan-500/30 flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-indigo-400">Google Drive Alternative Link</span>
-                    <p className="font-mono text-[11px] text-indigo-200 truncate max-w-sm">
+                    <span className="text-[10px] uppercase font-bold text-cyan-400">Google Drive Alternative Link</span>
+                    <p className="font-mono text-[11px] text-cyan-300 truncate max-w-sm">
                       {inspectingSub.driveLink}
                     </p>
                   </div>
@@ -729,7 +729,7 @@ export default function AdminSubmissions() {
                     href={inspectingSub.driveLink}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white font-semibold"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span>Open Drive</span>
@@ -747,10 +747,10 @@ export default function AdminSubmissions() {
                     {inspectingSub.files.map((file, idx) => (
                       <div
                         key={idx}
-                        className="p-3 rounded-xl bg-slate-800/60 border border-slate-800 flex items-center justify-between"
+                        className="p-3 rounded-xl bg-[#0A0F1D] border border-slate-800 flex items-center justify-between"
                       >
                         <div className="flex items-center gap-2.5">
-                          <FileText className="w-5 h-5 text-indigo-400 flex-shrink-0" />
+                          <FileText className="w-5 h-5 text-cyan-400 flex-shrink-0" />
                           <div>
                             <p className="font-semibold text-white">{file.originalName}</p>
                             <p className="text-[10px] text-slate-400 font-mono">
@@ -761,7 +761,7 @@ export default function AdminSubmissions() {
                         <button
                           onClick={() => handleDownloadFile(inspectingSub._id, file.originalName, idx)}
                           disabled={downloadingFileId === inspectingSub._id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold transition"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 disabled:opacity-40 text-white font-semibold transition"
                         >
                           <Download className="w-3.5 h-3.5" />
                           <span>Download</span>
@@ -770,7 +770,7 @@ export default function AdminSubmissions() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-slate-500 italic p-3 bg-slate-800/30 rounded-xl">
+                  <p className="text-slate-500 italic p-3 bg-[#0A0F1D] rounded-xl border border-slate-800">
                     No physical file uploaded. Concept is linked via external URL.
                   </p>
                 )}
@@ -787,7 +787,7 @@ export default function AdminSubmissions() {
               </span>
               <button
                 onClick={() => setInspectingSub(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition"
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition"
               >
                 Close
               </button>

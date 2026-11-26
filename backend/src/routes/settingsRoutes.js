@@ -16,6 +16,9 @@ const {
   updateFaqs,
   uploadPaymentQr,
   streamPaymentQr,
+  updatePaymentConfig,
+  getEventSchedule,
+  updateEventSchedule,
   updateRound3Venue,
   getRound3Venue,
   updateRound2Fee,
@@ -68,7 +71,11 @@ router.put(
   updateGuidelinesRules
 );
 
-// ── Payment QR Routes ─────────────────────────────────────────────────────────
+// ── Event Schedule Routes (Single Source of Truth) ───────────────────────────
+router.get('/schedule', getEventSchedule);
+router.put('/schedule', protect, authorizeRoles('admin'), updateEventSchedule);
+
+// ── Payment QR & Configuration Routes ─────────────────────────────────────────
 router.post(
   '/payment-qr',
   protect,
@@ -76,7 +83,7 @@ router.post(
   uploadQrMiddleware,
   uploadPaymentQr
 );
-
+router.put('/payment-config', protect, authorizeRoles('admin'), updatePaymentConfig);
 router.get('/payment-qr', protect, streamPaymentQr);
 
 // ── Round 3 Venue Routes ───────────────────────────────────────────────────────

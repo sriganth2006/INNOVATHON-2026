@@ -22,11 +22,14 @@ export default function ProtectedRoute({ children, allowedRoles }) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    if (user.role === 'admin') {
+  if (allowedRoles && !allowedRoles.includes(user?.role)) {
+    if (user?.role === 'admin') {
       return <Navigate to="/admin/overview" replace />;
     }
-    return <Navigate to="/dashboard" replace />;
+    if (user?.role === 'student') {
+      return <Navigate to="/dashboard" replace />;
+    }
+    return <Navigate to="/login" replace />;
   }
 
   return children;

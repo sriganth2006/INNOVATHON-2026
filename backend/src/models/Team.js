@@ -28,6 +28,10 @@ const teamMemberSubSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    college: {
+      type: String,
+      trim: true,
+    },
     year: {
       type: Number,
     },
@@ -108,6 +112,10 @@ const teamSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    mentorCollege: {
+      type: String,
+      trim: true,
+    },
 
     /** Legacy reference to Mentor document (for backward compatibility) */
     mentor: {
@@ -138,6 +146,12 @@ const teamSchema = new mongoose.Schema(
       type: String,
       enum: ['Pending', 'Selected', 'Not Selected', 'Qualified for Next Round', 'Finalist'],
       default: 'Pending',
+    },
+
+    /** Final standing or award designation in Round 3 (e.g. 1st Prize, 2nd Prize, 3rd Prize, Runner Reward) */
+    award: {
+      type: String,
+      trim: true,
     },
 
     /** Payment status (for teams shortlisted after Round 1 to enter Round 2) */

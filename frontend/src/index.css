@@ -2,9 +2,291 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: #0A0F1D;
+    color: #F8FAFC;
+  }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+    background-color: #0A0F1D;
+    color: #F8FAFC;
+    min-height: 100vh;
+  }
+
+  ::selection {
+    background-color: #0EA5E9;
+    color: #FFFFFF;
+  }
+
+  /* ── TASTE 2.5 DARK SYSTEM: Universal Form Input Visibility ──────────── */
+  /* Guaranteed crisp white-slate (#F8FAFC) on dark surface (#151E34) */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    background-color: #151E34 !important;
+    color: #F8FAFC !important;
+    caret-color: #22D3EE !important;
+    border-color: #334155;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="range"]):not([type="color"])::placeholder,
+  textarea::placeholder {
+    color: #64748B !important;
+    opacity: 1 !important;
+  }
+
+  /* Browser Autofill Protection: prevents browser from turning inputs white */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover, 
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  textarea:-webkit-autofill:hover,
+  textarea:-webkit-autofill:focus,
+  select:-webkit-autofill,
+  select:-webkit-autofill:hover,
+  select:-webkit-autofill:focus {
+    -webkit-text-fill-color: #F8FAFC !important;
+    -webkit-box-shadow: 0 0 0px 1000px #151E34 inset !important;
+    transition: background-color 5000s ease-in-out 0s;
+    caret-color: #22D3EE !important;
+  }
+
+  select option {
+    background-color: #0F172A;
+    color: #F8FAFC;
+  }
+}
+
+@layer components {
+  /* Taste Skill Dark Component Standards */
+  .btn-gradient-primary {
+    @apply inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold text-white bg-gradient-to-r from-sky-500 via-sky-600 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 active:scale-[0.98] shadow-lg shadow-sky-500/25 hover:shadow-cyan-500/30 transition-all duration-200 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-gradient-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold text-slate-200 bg-[#151E34] hover:bg-[#1E293B] active:scale-[0.98] border border-slate-700 shadow-sm hover:border-cyan-400/60 hover:text-white transition-all duration-200 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-white bg-sky-500 hover:bg-sky-600 active:bg-sky-700 shadow-sm shadow-sky-500/25 transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-slate-200 bg-[#151E34] hover:bg-[#1E293B] active:bg-[#0F172A] border border-slate-700 shadow-2xs transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-subtle {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-semibold text-cyan-400 bg-cyan-950/40 hover:bg-cyan-900/40 border border-cyan-800/60 transition-all duration-150;
+  }
+
+  .card-premium {
+    @apply bg-[#151E34] rounded-2xl border border-slate-800/80 shadow-md hover:shadow-xl hover:shadow-cyan-500/10 hover:border-cyan-400/50 transition-all duration-300;
+  }
+
+  .input-field {
+    @apply w-full px-3.5 py-2.5 text-sm bg-[#151E34] text-slate-100 border border-slate-700 rounded-xl placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 focus:border-cyan-400 transition duration-150;
+  }
+
+  /* Technology dot-matrix pattern background */
+  .bg-tech-dots {
+    background-image: radial-gradient(rgba(14, 165, 233, 0.15) 1.25px, transparent 1.25px);
+    background-size: 28px 28px;
+  }
+
+  /* Subtle circuit grid */
+  .bg-tech-grid {
+    background-size: 40px 40px;
+    background-image: 
+      linear-gradient(to right, rgba(14, 165, 233, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(14, 165, 233, 0.04) 1px, transparent 1px);
+  }
+}
+
+/* ── Money Splitting / Bursting Animations ────────────────────────────── */
+@keyframes splitBillLeft {
+  0%, 100% {
+    transform: translate(0, 0) rotate(0deg) scale(0.7);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  45% {
+    transform: translate(-34px, -24px) rotate(-22deg) scale(1);
+    opacity: 1;
+  }
+  75% {
+    transform: translate(-42px, -32px) rotate(-28deg) scale(0.9);
+    opacity: 0.7;
+  }
+  90% {
+    opacity: 0;
+  }
+}
+
+@keyframes splitBillRight {
+  0%, 100% {
+    transform: translate(0, 0) rotate(0deg) scale(0.7);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  45% {
+    transform: translate(34px, -24px) rotate(22deg) scale(1);
+    opacity: 1;
+  }
+  75% {
+    transform: translate(42px, -32px) rotate(28deg) scale(0.9);
+    opacity: 0.7;
+  }
+  90% {
+    opacity: 0;
+  }
+}
+
+@keyframes splitCoinTop {
+  0%, 100% {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(0, -38px) scale(1.1);
+    opacity: 0.95;
+  }
+  80% {
+    transform: translate(0, -46px) scale(0.85);
+    opacity: 0.5;
+  }
+  92% {
+    opacity: 0;
+  }
+}
+
+@keyframes splitCoinBottom {
+  0%, 100% {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(26px, 26px) scale(1);
+    opacity: 0.95;
+  }
+  80% {
+    transform: translate(34px, 34px) scale(0.8);
+    opacity: 0.4;
+  }
+  92% {
+    opacity: 0;
+  }
+}
+
+@keyframes shimmerWave {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes floatMoney1 {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-16px) rotate(-8deg);
+  }
+}
+
+@keyframes floatMoney2 {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-20px) rotate(10deg);
+  }
+}
+
+@keyframes floatMoney3 {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-14px) rotate(-6deg);
+  }
+}
+
+@keyframes floatMoney4 {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-18px) rotate(12deg);
+  }
+}
+
+.animate-float-money-1 {
+  animation: floatMoney1 4.2s ease-in-out infinite;
+}
+
+.animate-float-money-2 {
+  animation: floatMoney2 3.8s ease-in-out infinite 0.7s;
+}
+
+.animate-float-money-3 {
+  animation: floatMoney3 4.6s ease-in-out infinite 1.3s;
+}
+
+.animate-float-money-4 {
+  animation: floatMoney4 3.5s ease-in-out infinite 1.9s;
+}
+
+.animate-split-left {
+  animation: splitBillLeft 3.6s cubic-bezier(0.25, 1, 0.5, 1) infinite;
+}
+
+.animate-split-right {
+  animation: splitBillRight 3.6s cubic-bezier(0.25, 1, 0.5, 1) infinite 0.3s;
+}
+
+.animate-split-top {
+  animation: splitCoinTop 3.6s cubic-bezier(0.25, 1, 0.5, 1) infinite 0.6s;
+}
+
+.animate-split-bottom {
+  animation: splitCoinBottom 3.6s cubic-bezier(0.25, 1, 0.5, 1) infinite 0.9s;
+}
+
+.shimmer-text {
+  background: linear-gradient(90deg, #FDE047 0%, #F59E0B 25%, #FEF08A 50%, #F59E0B 75%, #FDE047 100%);
+  background-size: 200% auto;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: shimmerWave 4s linear infinite;
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

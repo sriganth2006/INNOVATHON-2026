@@ -36,8 +36,8 @@ const registerValidator = [
   body('year')
     .notEmpty()
     .withMessage('Year of study is required')
-    .isInt({ min: 1, max: 5 })
-    .withMessage('Year of study must be between 1 and 5'),
+    .isInt({ min: 1, max: 4 })
+    .withMessage('Year of study must be between 1 and 4 (1st, 2nd, 3rd, or 4th Year only)'),
   body('password')
     .notEmpty()
     .withMessage('Password is required')
@@ -168,9 +168,9 @@ const updateProfileValidator = [
     .notEmpty()
     .withMessage('Department cannot be empty'),
   body('year')
-    .optional()
-    .isInt({ min: 1, max: 5 })
-    .withMessage('Year must be between 1 and 5'),
+    .optional({ checkFalsy: true })
+    .isInt({ min: 1, max: 4 })
+    .withMessage('Year must be between 1 and 4 (1st, 2nd, 3rd, or 4th Year only)'),
 ];
 
 const changePasswordValidator = [

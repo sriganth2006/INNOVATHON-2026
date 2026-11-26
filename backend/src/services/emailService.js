@@ -476,10 +476,248 @@ function stop() {
   }
 }
 
+/**
+ * Dispatch shortlisting/evaluation emails directly to team leaders upon status finalization.
+ * Supports duplicate prevention: if an email for this round, team, and outcome was already sent, it will NOT re-send.
+ * Ensures failures do not disrupt the caller.
+ *
+ * @param {Object} options
+ * @param {Array<{ teamId: string, action: string }>} options.evaluations
+ * @param {string} options.round - e.g. 'Round 1' or 'Round 2'
+ * @param {string|mongoose.Types.ObjectId} [options.adminId]
+ * @returns {Promise<{ dispatchedCount: number, failedCount: number, skippedCount: number, errors: Array }>}
+ */
+async function dispatchEvaluationEmails({ evaluations, round = 'Round 1', adminId = null }) {
+  if (!Array.isArray(evaluations) || evaluations.length === 0) {
+    return { dispatchedCount: 0, failedCount: 0, skippedCount: 0, errors: [] };
+  }
+
+  const Team = require('../models/Team');
+  const Notification = require('../models/Notification');
+  const mongoose = require('mongoose');
+  const settings = (await HackathonSettings.findOne({ key: 'default' })) || {};
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+
+  let dispatchedCount = 0;
+  let failedCount = 0;
+  let skippedCount = 0;
+  const errors = [];
+
+  const roundSlug = round.replace(/\s+/g, '-').toLowerCase();
+  const batchId = `evaluation-${roundSlug}`;
+
+  for (const item of evaluations) {
+    const { teamId, action } = item;
+    try {
+      const team = await Team.findOne({
+        $or: [
+          { teamId: (teamId || '').trim().toUpperCase() },
+          { _id: mongoose.isValidObjectId(teamId) ? teamId : null },
+        ],
+      }).populate('leader', 'fullName name email mobile');
+
+      if (!team || !team.leader || !team.leader.email) {
+        skippedCount++;
+        continue;
+      }
+
+      const isSelected = ['shortlist', 'advance', 'finalist'].includes(action);
+      const templateType = isSelected ? 'selection' : 'rejection';
+      const recipientEmail = team.leader.email.trim().toLowerCase();
+      const studentName = team.leader.fullName || team.leader.name || 'Team Leader';
+
+      // 1. Create or update in-app notification in student portal
+      try {
+        let notifTitle = `${round} Result Update`;
+        let notifMessage = `Thank you for your participation in ${round}. After evaluation, your team was not selected to advance to the next round.`;
+
+        if (isSelected) {
+          if (round === 'Round 1') {
+            notifTitle = 'Round 1 Result: Shortlisted for Round 2';
+            notifMessage = 'Congratulations! Your team has been shortlisted for Round 2. Your team is now eligible to participate in the next stage of INNOVATHON 2026.';
+          } else if (round === 'Round 2') {
+            notifTitle = 'Round 2 Result: Shortlisted for Round 3';
+            notifMessage = 'Congratulations! Your team has been shortlisted for Round 3 of INNOVATHON 2026.';
+          } else {
+            notifTitle = 'Grand Finale Selection';
+            notifMessage = 'Congratulations! Your team has been selected for the Grand Finale of INNOVATHON 2026.';
+          }
+        }
+
+        await Notification.findOneAndUpdate(
+          {
+            recipientTeam: team._id,
+            title: notifTitle,
+            'metadata.round': round,
+          },
+          {
+            scope: 'team',
+            recipientTeam: team._id,
+            recipientUser: team.leader._id,
+            category: 'round_result',
+            title: notifTitle,
+            message: notifMessage,
+            metadata: { round, outcome: isSelected ? 'shortlisted' : 'not_selected', action },
+          },
+          { upsert: true, returnDocument: 'after' }
+        );
+      } catch (notifErr) {
+        console.error(`[NOTIFICATION_CREATE] Non-fatal notification error for team ${teamId}:`, notifErr.message);
+      }
+
+      // Duplicate prevention key: per batch + team + outcome template
+      const deliveryKey = `${batchId}:${team._id}:${recipientEmail}:${templateType}`;
+
+      // Check if already successfully sent
+      const existingSent = await EmailDeliveryLog.findOne({
+        deliveryKey,
+        recipientEmail,
+        status: 'sent',
+      });
+      if (existingSent) {
+        skippedCount++;
+        continue;
+      }
+
+      let emailLog = await EmailDeliveryLog.findOne({ deliveryKey, recipientEmail });
+      const computedSubject = isSelected
+        ? round === 'Round 1'
+          ? 'INNOVATHON 2026 — Congratulations! Your Team Has Been Shortlisted for Round 2'
+          : round === 'Round 2'
+          ? 'INNOVATHON 2026 — Congratulations! Your Team Has Been Shortlisted for Round 3'
+          : 'INNOVATHON 2026 — Congratulations! Your Team Has Been Selected for the Grand Finale'
+        : `INNOVATHON 2026 — ${round} Result Update & Appreciation`;
+
+      if (!emailLog) {
+        try {
+          emailLog = await EmailDeliveryLog.create({
+            batchId,
+            deliveryKey,
+            round,
+            team: team._id,
+            recipientId: team.leader._id,
+            recipientRole: 'student',
+            recipientEmail,
+            templateType,
+            subject: computedSubject,
+            status: 'pending',
+            authorizedBy: adminId,
+          });
+        } catch (dbErr) {
+          if (dbErr.code === 11000) {
+            emailLog = await EmailDeliveryLog.findOne({ deliveryKey, recipientEmail });
+          } else {
+            throw dbErr;
+          }
+        }
+      }
+
+      if (emailLog && emailLog.status === 'sent') {
+        skippedCount++;
+        continue;
+      }
+
+      // Generate HTML & Plain text using branded templates
+      let htmlContent = '';
+      let textContent = '';
+      const subject = computedSubject;
+
+      if (isSelected) {
+        htmlContent = getRoundResultSelectionTemplate({
+          studentName,
+          teamName: team.teamName || 'Innovators',
+          teamId: team.teamId || 'TEAM',
+          domain: team.domain || '',
+          round,
+          round2Fee: settings.round2Fee,
+          round3Fee: settings.round3Fee,
+          round3Venue: settings.round3Venue,
+          frontendUrl,
+        });
+        textContent = getRoundResultSelectionText({
+          studentName,
+          teamName: team.teamName || 'Innovators',
+          teamId: team.teamId || 'TEAM',
+          round,
+          round2Fee: settings.round2Fee,
+          round3Fee: settings.round3Fee,
+        });
+      } else {
+        htmlContent = getRoundResultRejectionTemplate({
+          studentName,
+          teamName: team.teamName || 'Innovators',
+          teamId: team.teamId || 'TEAM',
+          domain: team.domain || '',
+          round,
+        });
+        textContent = getRoundResultRejectionText({
+          studentName,
+          teamName: team.teamName || 'Innovators',
+          teamId: team.teamId || 'TEAM',
+          round,
+        });
+      }
+
+      // Update log to sending
+      await EmailDeliveryLog.updateOne(
+        { _id: emailLog._id },
+        {
+          $set: {
+            status: 'sending',
+            lastAttemptAt: new Date(),
+          },
+          $inc: { attempts: 1 },
+        }
+      );
+
+      const mailRes = await mailer.sendMail({
+        to: recipientEmail,
+        subject,
+        html: htmlContent,
+        text: textContent,
+      });
+
+      if (mailRes.success) {
+        await EmailDeliveryLog.updateOne(
+          { _id: emailLog._id },
+          {
+            $set: {
+              status: 'sent',
+              sentAt: new Date(),
+              messageId: mailRes.messageId,
+              errorMessage: null,
+            },
+          }
+        );
+        dispatchedCount++;
+      } else {
+        await EmailDeliveryLog.updateOne(
+          { _id: emailLog._id },
+          {
+            $set: {
+              status: 'failed',
+              errorMessage: mailRes.error || 'SMTP delivery failure',
+            },
+          }
+        );
+        failedCount++;
+        errors.push({ teamId: team.teamId, error: mailRes.error });
+      }
+    } catch (err) {
+      failedCount++;
+      errors.push({ teamId, error: err.message });
+      console.error(`[EVALUATION_EMAIL] Error dispatching to team ${teamId}:`, err.message);
+    }
+  }
+
+  return { dispatchedCount, failedCount, skippedCount, errors };
+}
+
 module.exports = {
   processEmailJobWithLease,
   dispatchRoundEmails,
   dispatchExplicitRoundEmails,
+  dispatchEvaluationEmails,
   retryFailedRoundEmails,
   updateRoundDeliverySummary,
   runSweeper,

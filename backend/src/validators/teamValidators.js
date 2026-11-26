@@ -33,10 +33,39 @@ const createTeamValidator = [
   body('mentorDepartment')
     .optional({ checkFalsy: true })
     .trim(),
+  body('mentorCollege')
+    .optional({ checkFalsy: true })
+    .trim()
+    .isLength({ min: 2, max: 150 })
+    .withMessage('Mentor college must be between 2 and 150 characters'),
   body('members')
     .optional()
-    .isArray()
-    .withMessage('Members must be an array of member details'),
+    .isArray({ max: 3 })
+    .withMessage('A team can have at most 3 additional members (maximum 4 students total)'),
+];
+
+const updateTeamMentorValidator = [
+  body('mentorName')
+    .optional({ checkFalsy: true })
+    .trim()
+    .isLength({ min: 2, max: 100 })
+    .withMessage('Mentor name must be between 2 and 100 characters'),
+  body('mentorEmail')
+    .optional({ checkFalsy: true })
+    .trim()
+    .isEmail()
+    .withMessage('Please provide a valid mentor email address'),
+  body('mentorPhone')
+    .optional({ checkFalsy: true })
+    .trim(),
+  body('mentorDepartment')
+    .optional({ checkFalsy: true })
+    .trim(),
+  body('mentorCollege')
+    .optional({ checkFalsy: true })
+    .trim()
+    .isLength({ min: 2, max: 150 })
+    .withMessage('Mentor college must be between 2 and 150 characters'),
 ];
 
 const joinTeamValidator = [
@@ -73,15 +102,44 @@ const requestIdParamValidator = [
 
 const memberIdParamValidator = [
   param('memberId')
-    .isMongoId()
-    .withMessage('Invalid member ID'),
+    .notEmpty()
+    .withMessage('Member ID is required'),
+];
+
+const addMemberValidator = [
+  body('email')
+    .trim()
+    .notEmpty()
+    .withMessage('Member email is required')
+    .isEmail()
+    .withMessage('Please provide a valid member email address'),
+  body('fullName')
+    .optional()
+    .trim(),
+  body('phone')
+    .optional()
+    .trim(),
+  body('department')
+    .optional()
+    .trim(),
+  body('college')
+    .optional({ checkFalsy: true })
+    .trim()
+    .isLength({ min: 2, max: 150 })
+    .withMessage('College must be between 2 and 150 characters'),
+  body('year')
+    .optional({ checkFalsy: true })
+    .isInt({ min: 1, max: 4 })
+    .withMessage('Year must be between 1 and 4'),
 ];
 
 module.exports = {
   createTeamValidator,
+  updateTeamMentorValidator,
   joinTeamValidator,
   respondRequestValidator,
   updateDomainValidator,
   requestIdParamValidator,
   memberIdParamValidator,
+  addMemberValidator,
 };

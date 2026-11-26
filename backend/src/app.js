@@ -14,7 +14,6 @@ const cors = require('cors');
 const healthRouter = require('./routes/healthRoutes');
 const authRouter = require('./routes/authRoutes');
 const adminRouter = require('./routes/adminRoutes');
-const mentorRouter = require('./routes/mentorRoutes');
 const teamRouter = require('./routes/teamRoutes');
 const settingsRouter = require('./routes/settingsRoutes');
 const submissionRouter = require('./routes/submissionRoutes');
@@ -23,6 +22,7 @@ const resultRouter = require('./routes/resultRoutes');
 const exportRouter = require('./routes/exportRoutes');
 const contactRouter = require('./routes/contactRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
+const { sanitizeInput } = require('./middleware/sanitizeMiddleware');
 
 const app = express();
 
@@ -57,15 +57,15 @@ app.use(
   })
 );
 
-// ── Body parsers ──────────────────────────────────────────────────────────────
+// ── Body parsers & Sanitization ───────────────────────────────────────────────
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(sanitizeInput);
 
 // ── API Routes ────────────────────────────────────────────────────────────────
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
-app.use('/api/mentor', mentorRouter);
 app.use('/api/teams', teamRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/submissions', submissionRouter);

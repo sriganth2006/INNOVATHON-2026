@@ -11,53 +11,39 @@ const conceptSubmissionValidator = [
   body('title')
     .optional({ checkFalsy: true })
     .trim()
-    .isLength({ min: 5, max: 150 })
-    .withMessage('Project title must be between 5 and 150 characters'),
+    .isLength({ min: 3, max: 150 })
+    .withMessage('Project title must be between 3 and 150 characters'),
 
   body('projectTitle')
     .optional({ checkFalsy: true })
     .trim()
-    .isLength({ min: 5, max: 150 })
-    .withMessage('Project title must be between 5 and 150 characters'),
-
-  body().custom((val, { req }) => {
-    const t = req.body.title || req.body.projectTitle;
-    if (!t || !t.trim()) {
-      throw new Error('Project title is required');
-    }
-    if (t.trim().length < 5 || t.trim().length > 150) {
-      throw new Error('Project title must be between 5 and 150 characters');
-    }
-    return true;
-  }),
+    .isLength({ min: 3, max: 150 })
+    .withMessage('Project title must be between 3 and 150 characters'),
 
   body('abstract')
     .trim()
     .notEmpty()
-    .withMessage('Project abstract is required')
-    .isLength({ min: 10, max: 2000 })
-    .withMessage('Project abstract must be between 10 and 2000 characters'),
+    .withMessage('Idea abstract is required')
+    .isLength({ min: 20, max: 3000 })
+    .withMessage('Idea abstract must be between 20 and 3,000 characters'),
 
   body('problemStatement')
+    .optional({ checkFalsy: true })
     .trim()
-    .notEmpty()
-    .withMessage('Problem statement is required')
-    .isLength({ min: 10, max: 2000 })
-    .withMessage('Problem statement must be between 10 and 2000 characters'),
+    .isLength({ max: 3000 })
+    .withMessage('Problem statement cannot exceed 3000 characters'),
 
   body('proposedSolution')
+    .optional({ checkFalsy: true })
     .trim()
-    .notEmpty()
-    .withMessage('Proposed solution is required')
-    .isLength({ min: 10, max: 2000 })
-    .withMessage('Proposed solution must be between 10 and 2000 characters'),
+    .isLength({ max: 3000 })
+    .withMessage('Proposed solution cannot exceed 3000 characters'),
 
   body('techStack')
+    .optional({ checkFalsy: true })
     .trim()
-    .notEmpty()
-    .withMessage('Technology stack is required')
-    .isLength({ min: 3, max: 500 })
-    .withMessage('Technology stack must be between 3 and 500 characters'),
+    .isLength({ max: 1000 })
+    .withMessage('Technology stack cannot exceed 1000 characters'),
 
   body('driveLink')
     .optional({ checkFalsy: true })

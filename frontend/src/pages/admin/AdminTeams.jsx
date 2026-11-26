@@ -8,7 +8,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import teamService from '../../services/teamService';
 import settingsService from '../../services/settingsService';
-import mentorService from '../../services/mentorService';
 import ExportButtons from '../../components/common/ExportButtons';
 import { toast } from 'react-hot-toast';
 import {
@@ -29,7 +28,7 @@ import {
 } from 'lucide-react';
 
 const OFFICIAL_DOMAINS = [
-  'AI and Intelligent Automation',
+  'Agentic AI',
   'Smart Campus and Education',
   'Business and Industry 4.0',
   'Social Impact and Sustainability',
@@ -44,13 +43,16 @@ export default function AdminTeams() {
   const [selectedDomain, setSelectedDomain] = useState('');
   const [publicSettings, setPublicSettings] = useState(null);
 
-  // Reassign Mentor Modal
-  const [reassignModalTeam, setReassignModalTeam] = useState(null);
-  const [newMentorId, setNewMentorId] = useState('');
-  const [verifiedMentor, setVerifiedMentor] = useState(null);
-  const [checkingMentor, setCheckingMentor] = useState(false);
-  const [mentorError, setMentorError] = useState('');
-  const [reassigning, setReassigning] = useState(false);
+  // Edit Mentor Details Modal
+  const [mentorModalTeam, setMentorModalTeam] = useState(null);
+  const [mentorForm, setMentorForm] = useState({
+    mentorName: '',
+    mentorPhone: '',
+    mentorEmail: '',
+    mentorDepartment: '',
+    mentorCollege: '',
+  });
+  const [savingMentor, setSavingMentor] = useState(false);
 
   useEffect(() => {
     fetchSettings();
@@ -100,43 +102,43 @@ export default function AdminTeams() {
     navigate(`/admin/teams/${team.teamId || team._id}`);
   };
 
-  const handleVerifyMentor = async () => {
-    if (!newMentorId.trim()) return;
-    setCheckingMentor(true);
-    setMentorError('');
-    setVerifiedMentor(null);
-    try {
-      const res = await mentorService.lookupMentor(newMentorId.trim().toUpperCase());
-      if (res.success && res.data.mentor) {
-        setVerifiedMentor(res.data.mentor);
-      } else {
-        setMentorError(res.message || 'Mentor not found or inactive');
-      }
-    } catch (err) {
-      setMentorError(err.response?.data?.message || 'Mentor not found');
-    } finally {
-      setCheckingMentor(false);
-    }
+  const openMentorModal = (team) => {
+    setMentorModalTeam(team);
+    setMentorForm({
+      mentorName: team.mentorName || team.mentor?.fullName || '',
+      mentorPhone: team.mentorPhone || team.mentor?.mobile || '',
+      mentorEmail: team.mentorEmail || team.mentor?.email || '',
+      mentorDepartment: team.mentorDepartment || team.mentor?.department || '',
+      mentorCollege: team.mentorCollege || team.mentor?.college || team.mentor?.organization || team.college || '',
+    });
   };
 
-  const handleConfirmReassign = async () => {
-    if (!reassignModalTeam || !verifiedMentor) return;
-    setReassigning(true);
+  const handleSaveMentor = async (e) => {
+    e.preventDefault();
+    if (!mentorModalTeam) return;
+    if (
+      !mentorForm.mentorName.trim() ||
+      !mentorForm.mentorEmail.trim() ||
+      !mentorForm.mentorPhone.trim() ||
+      !mentorForm.mentorDepartment.trim()
+    ) {
+      toast.error('All mentor fields are required (Name, Phone, Email, Department).');
+      return;
+    }
+    setSavingMentor(true);
     try {
-      const res = await teamService.reassignMentor(reassignModalTeam._id, verifiedMentor.mentorId);
+      const res = await teamService.updateAdminTeamMentor(mentorModalTeam._id, mentorForm);
       if (res.success) {
-        toast.success(res.message || 'Mentor reassigned successfully!');
-        setReassignModalTeam(null);
-        setNewMentorId('');
-        setVerifiedMentor(null);
+        toast.success(res.message || 'Mentor details updated successfully!');
+        setMentorModalTeam(null);
         fetchTeams(pagination.page);
       } else {
-        toast.error(res.message || 'Failed to reassign mentor');
+        toast.error(res.message || 'Failed to update mentor details');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to reassign mentor');
+      toast.error(err.response?.data?.message || 'Failed to update mentor details');
     } finally {
-      setReassigning(false);
+      setSavingMentor(false);
     }
   };
 
@@ -151,18 +153,18 @@ export default function AdminTeams() {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-md">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#151E34] border border-slate-800 p-6 rounded-2xl shadow-sm">
         <div>
-          <div className="flex items-center space-x-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider mb-1">
+          <div className="flex items-center space-x-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-1">
             <Users className="w-4 h-4" />
             <span>Participating Unit Registry</span>
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Registered Teams</h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Registered Teams</h1>
+          <p className="text-xs sm:text-sm text-slate-400 mt-1">
             Teams are the primary participating units. Inspect rosters, leader profiles, and mentor assignments.
           </p>
         </div>
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-3">
           <ExportButtons
             resource="teams"
             filters={{
@@ -174,30 +176,81 @@ export default function AdminTeams() {
           <button
             onClick={() => fetchTeams(pagination.page)}
             disabled={loading}
-            className="inline-flex items-center px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#0A0F1D] hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-semibold transition min-h-[44px]"
           >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
+            <span>Refresh</span>
           </button>
         </div>
       </div>
 
+      {/* KPI Metric Summary Ribbon */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-[#151E34] p-4 rounded-xl border border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Teams</p>
+            <p className="text-2xl font-extrabold text-white mt-0.5">{pagination.total}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">All registered units</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center font-bold">
+            <Users className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-[#151E34] p-4 rounded-xl border border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Page Teams</p>
+            <p className="text-2xl font-extrabold text-cyan-400 mt-0.5">{teams.length}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">Showing 15 per page</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center font-bold">
+            <Layers className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-[#151E34] p-4 rounded-xl border border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Mentored Teams</p>
+            <p className="text-2xl font-extrabold text-emerald-400 mt-0.5">
+              {teams.filter((t) => t.mentorName || t.mentor).length}
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">With faculty guide</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold">
+            <GraduationCap className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-[#151E34] p-4 rounded-xl border border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Locked Rosters</p>
+            <p className="text-2xl font-extrabold text-amber-400 mt-0.5">
+              {teams.filter((t) => t.isLocked).length}
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5">Finalized rosters</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold">
+            <Lock className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
       {/* Filter and Search Bar */}
-      <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
+      <div className="bg-[#151E34] border border-slate-800 p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
         <form onSubmit={handleSearchSubmit} className="flex-1 flex items-center space-x-2">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search by Team ID (INN-2026-...), Team Name, or Leader..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-9 pr-4 py-2 bg-[#0A0F1D] border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400"
             />
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white text-xs font-semibold transition shadow-sm"
           >
             Search
           </button>
@@ -207,7 +260,7 @@ export default function AdminTeams() {
           <select
             value={selectedDomain}
             onChange={(e) => setSelectedDomain(e.target.value)}
-            className="bg-slate-800 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="bg-[#0A0F1D] border border-slate-700 text-xs text-white rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-400"
           >
             <option value="">All Streams / Domains</option>
             {domainOptions.map((d) => (
@@ -220,10 +273,10 @@ export default function AdminTeams() {
       </div>
 
       {/* Teams Table: Team Name | Team Leader | Mentor Name | Domain | Action */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+      <div className="bg-[#151E34] border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-slate-800/80 uppercase tracking-wider text-[11px] font-semibold text-slate-400 border-b border-slate-800">
+            <thead className="bg-[#0A0F1D] uppercase tracking-wider text-[11px] font-semibold text-slate-400 border-b border-slate-800">
               <tr>
                 <th className="py-3.5 px-5">Team Name</th>
                 <th className="py-3.5 px-5">Team Leader</th>
@@ -232,17 +285,17 @@ export default function AdminTeams() {
                 <th className="py-3.5 px-5 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan="5" className="py-12 text-center text-slate-500">
-                    <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+                  <td colSpan="5" className="py-12 text-center text-slate-400">
+                    <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
                     Loading teams directory...
                   </td>
                 </tr>
               ) : teams.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="py-12 text-center text-slate-500">
+                  <td colSpan="5" className="py-12 text-center text-slate-400">
                     No teams found matching the search criteria.
                   </td>
                 </tr>
@@ -251,15 +304,15 @@ export default function AdminTeams() {
                   <tr
                     key={t._id}
                     onClick={() => handleRowClick(t)}
-                    className="hover:bg-slate-800/60 transition cursor-pointer group"
+                    className="hover:bg-slate-800/40 transition cursor-pointer group"
                   >
                     {/* Team Name */}
                     <td className="py-3.5 px-5">
-                      <div className="font-bold text-white text-sm group-hover:text-indigo-400 transition">
+                      <div className="font-bold text-white text-sm group-hover:text-cyan-400 transition">
                         {t.teamName}
                       </div>
                       <div className="flex items-center gap-2 mt-0.5">
-                        <span className="font-mono text-[11px] text-indigo-400 font-semibold">
+                        <span className="font-mono text-[11px] text-cyan-400 font-semibold">
                           {t.teamId}
                         </span>
                         {t.isLocked && (
@@ -272,7 +325,7 @@ export default function AdminTeams() {
 
                     {/* Team Leader */}
                     <td className="py-3.5 px-5">
-                      <div className="font-semibold text-slate-200">
+                      <div className="font-semibold text-white">
                         {t.leader?.fullName || 'N/A'}
                       </div>
                       <div className="text-[11px] text-slate-400 truncate max-w-xs">
@@ -282,17 +335,20 @@ export default function AdminTeams() {
 
                     {/* Mentor Name */}
                     <td className="py-3.5 px-5">
-                      <div className="font-semibold text-slate-200">
+                      <div className="font-semibold text-white">
                         {t.mentorName || t.mentor?.fullName || 'Not Assigned'}
                       </div>
                       <div className="text-[11px] text-slate-400">
-                        {t.mentorDepartment || t.mentor?.department || t.mentorEmail || '—'}
+                        {t.mentorDepartment || t.mentor?.department || '—'}
+                        {(t.mentorCollege || t.mentor?.college || t.mentor?.organization || t.college) && (
+                          <span className="text-slate-500"> • {t.mentorCollege || t.mentor?.college || t.mentor?.organization || t.college}</span>
+                        )}
                       </div>
                     </td>
 
                     {/* Domain */}
                     <td className="py-3.5 px-5">
-                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
                         {t.domain || 'Unassigned'}
                       </span>
                     </td>
@@ -301,21 +357,16 @@ export default function AdminTeams() {
                     <td className="py-3.5 px-5 text-right space-x-2" onClick={(e) => e.stopPropagation()}>
                       <button
                         onClick={() => navigate(`/admin/teams/${t.teamId || t._id}`)}
-                        className="inline-flex items-center px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition"
+                        className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white text-xs font-semibold shadow-sm transition"
                       >
                         <Eye className="w-3.5 h-3.5 mr-1" />
                         <span>View Details</span>
                       </button>
 
                       <button
-                        onClick={() => {
-                          setReassignModalTeam(t);
-                          setNewMentorId('');
-                          setVerifiedMentor(null);
-                          setMentorError('');
-                        }}
-                        className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium transition"
-                        title="Reassign Faculty Mentor"
+                        onClick={() => openMentorModal(t)}
+                        className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-[#0A0F1D] hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium transition"
+                        title="Edit Faculty Mentor Details"
                       >
                         <Edit className="w-3 h-3 text-slate-400" />
                       </button>
@@ -329,7 +380,7 @@ export default function AdminTeams() {
 
         {/* Pagination Bar */}
         {pagination.pages > 1 && (
-          <div className="p-4 bg-slate-800/40 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+          <div className="p-4 bg-[#0A0F1D] border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
             <div>
               Showing page {pagination.page} of {pagination.pages} ({pagination.total} teams)
             </div>
@@ -337,14 +388,14 @@ export default function AdminTeams() {
               <button
                 disabled={pagination.page <= 1}
                 onClick={() => fetchTeams(pagination.page - 1)}
-                className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300 transition"
+                className="px-3 py-1 rounded-lg bg-[#151E34] border border-slate-700 hover:bg-slate-800 disabled:opacity-40 text-slate-300 transition"
               >
                 Previous
               </button>
               <button
                 disabled={pagination.page >= pagination.pages}
                 onClick={() => fetchTeams(pagination.page + 1)}
-                className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300 transition"
+                className="px-3 py-1 rounded-lg bg-[#151E34] border border-slate-700 hover:bg-slate-800 disabled:opacity-40 text-slate-300 transition"
               >
                 Next
               </button>
@@ -353,95 +404,114 @@ export default function AdminTeams() {
         )}
       </div>
 
-      {/* Reassign Mentor Modal */}
-      {reassignModalTeam && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      {/* Edit Faculty Mentor Details Modal */}
+      {mentorModalTeam && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#151E34] border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div>
-                <h3 className="text-lg font-bold text-white">Reassign Faculty Mentor</h3>
+                <h3 className="text-lg font-bold text-white">Edit Faculty Mentor Details</h3>
                 <p className="text-xs text-slate-400">
-                  Team: <span className="text-white font-semibold">{reassignModalTeam.teamName}</span> ({reassignModalTeam.teamId})
+                  Team: <span className="text-cyan-400 font-semibold">{mentorModalTeam.teamName}</span> ({mentorModalTeam.teamId})
                 </p>
               </div>
               <button
-                onClick={() => setReassignModalTeam(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                onClick={() => setMentorModalTeam(null)}
+                className="w-9 h-9 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="text-xs text-slate-300 bg-slate-800/40 p-3 rounded-xl border border-slate-800">
-              <span className="text-slate-400">Current Mentor:</span>{' '}
-              <span className="font-semibold text-white">
-                {reassignModalTeam.mentorName || reassignModalTeam.mentor?.fullName || 'None'} ({reassignModalTeam.mentor?.mentorId || reassignModalTeam.mentorEmail || '—'})
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              <label className="block text-xs font-semibold uppercase text-slate-400">
-                New Mentor ID
-              </label>
-              <div className="flex space-x-2">
+            <form onSubmit={handleSaveMentor} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-300 mb-1">
+                  Mentor Name *
+                </label>
                 <input
                   type="text"
-                  placeholder="MEN-2026-XXX"
-                  value={newMentorId}
-                  onChange={(e) => {
-                    setNewMentorId(e.target.value.toUpperCase());
-                    setVerifiedMentor(null);
-                    setMentorError('');
-                  }}
-                  className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  required
+                  placeholder="e.g. Dr. K. Ramanathan"
+                  value={mentorForm.mentorName}
+                  onChange={(e) => setMentorForm({ ...mentorForm, mentorName: e.target.value })}
+                  className="w-full min-h-[44px] bg-[#0A0F1D] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400"
                 />
-                <button
-                  type="button"
-                  onClick={handleVerifyMentor}
-                  disabled={checkingMentor || !newMentorId.trim()}
-                  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 disabled:opacity-40"
-                >
-                  {checkingMentor ? 'Checking...' : 'Verify'}
-                </button>
               </div>
 
-              {mentorError && (
-                <p className="text-xs text-rose-400 flex items-center">
-                  <AlertCircle className="w-3.5 h-3.5 mr-1" />
-                  {mentorError}
-                </p>
-              )}
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-300 mb-1">
+                  Mentor Phone Number *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  placeholder="e.g. 9876543210"
+                  value={mentorForm.mentorPhone}
+                  onChange={(e) => setMentorForm({ ...mentorForm, mentorPhone: e.target.value })}
+                  className="w-full min-h-[44px] bg-[#0A0F1D] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400"
+                />
+              </div>
 
-              {verifiedMentor && (
-                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs space-y-1">
-                  <div className="flex items-center space-x-1 font-bold">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>Verified: {verifiedMentor.fullName}</span>
-                  </div>
-                  <div className="text-[11px] text-slate-300">
-                    {verifiedMentor.designation}, {verifiedMentor.department} ({verifiedMentor.organization})
-                  </div>
-                </div>
-              )}
-            </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-300 mb-1">
+                  Mentor Email *
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="e.g. mentor@college.edu"
+                  value={mentorForm.mentorEmail}
+                  onChange={(e) => setMentorForm({ ...mentorForm, mentorEmail: e.target.value })}
+                  className="w-full min-h-[44px] bg-[#0A0F1D] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400"
+                />
+              </div>
 
-            <div className="pt-3 flex justify-end space-x-2 border-t border-slate-800">
-              <button
-                type="button"
-                onClick={() => setReassignModalTeam(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmReassign}
-                disabled={reassigning || !verifiedMentor}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-semibold text-white transition"
-              >
-                {reassigning ? 'Reassigning...' : 'Confirm Reassignment'}
-              </button>
-            </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-300 mb-1">
+                  Mentor Department *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Computer Science and Engineering"
+                  value={mentorForm.mentorDepartment}
+                  onChange={(e) => setMentorForm({ ...mentorForm, mentorDepartment: e.target.value })}
+                  className="w-full min-h-[44px] bg-[#0A0F1D] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-300 mb-1">
+                  Mentor College / Institution *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Sri Ramakrishna Institute of Technology"
+                  value={mentorForm.mentorCollege}
+                  onChange={(e) => setMentorForm({ ...mentorForm, mentorCollege: e.target.value })}
+                  className="w-full min-h-[44px] bg-[#0A0F1D] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400"
+                />
+              </div>
+
+              <div className="pt-3 flex justify-end space-x-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setMentorModalTeam(null)}
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingMentor}
+                  className="min-h-[44px] px-5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 disabled:opacity-40 text-xs font-semibold text-white transition flex items-center gap-1.5 shadow-sm"
+                >
+                  {savingMentor ? 'Saving...' : 'Save Mentor Details'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

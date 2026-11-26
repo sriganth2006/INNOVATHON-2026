@@ -265,44 +265,17 @@ const loginUser = asyncHandler(async (req, res) => {
 });
 
 /**
- * @desc    Login for Mentors via Mentor ID + password
+ * @desc    Decommissioned Mentor Login
  * @route   POST /api/auth/mentor/login
  * @access  Public
  */
 const loginMentor = asyncHandler(async (req, res) => {
-  const { mentorId, password } = req.body;
-  const trimmedId = (mentorId || '').trim().toUpperCase();
-
-  const mentor = await Mentor.findOne({ mentorId: trimmedId }).select('+passwordHash');
-  if (!mentor) {
-    return sendError(res, 'Invalid Mentor ID or password.', null, 401);
-  }
-
-  if (!mentor.isActive) {
-    return sendError(res, 'Your mentor account has been deactivated. Please contact the administrator.', null, 403);
-  }
-
-  const isMatch = await bcrypt.compare(password, mentor.passwordHash);
-  if (!isMatch) {
-    return sendError(res, 'Invalid Mentor ID or password.', null, 401);
-  }
-
-  const token = generateToken({ id: mentor._id, role: 'mentor' });
-
-  return sendSuccess(res, 'Login successful.', {
-    token,
-    user: {
-      id: mentor._id,
-      mentorId: mentor.mentorId,
-      fullName: mentor.fullName,
-      email: mentor.email,
-      role: 'mentor',
-      department: mentor.department,
-      designation: mentor.designation,
-      organization: mentor.organization,
-      mustChangePassword: mentor.mustChangePassword,
-    },
-  });
+  return sendError(
+    res,
+    'The Mentor portal has been decommissioned. Mentor accounts and login are no longer supported.',
+    null,
+    403
+  );
 });
 
 /**
@@ -314,11 +287,10 @@ const forgotPassword = asyncHandler(async (req, res) => {
   const { email } = req.body;
   const normalizedEmail = email.toLowerCase().trim();
 
-  // Check if account exists
+  // Check if account exists (strictly Student and Admin)
   const user = await User.findOne({ email: normalizedEmail });
-  const mentor = !user ? await Mentor.findOne({ email: normalizedEmail }) : null;
 
-  if (!user && !mentor) {
+  if (!user) {
     // Avoid user enumeration: return success even if account doesn't exist
     return sendSuccess(
       res,
@@ -394,30 +366,16 @@ const resetPassword = asyncHandler(async (req, res) => {
   // Delete used OTP
   await Otp.deleteOne({ _id: otpRecord._id });
 
-  // Update password in User or Mentor
+  // Update password in User
   const newPasswordHash = await bcrypt.hash(newPassword, 12);
-  let updated = false;
-
   const user = await User.findOne({ email: normalizedEmail });
-  if (user) {
-    user.passwordHash = newPasswordHash;
-    user.passwordChangedAt = new Date();
-    await user.save();
-    updated = true;
-  } else {
-    const mentor = await Mentor.findOne({ email: normalizedEmail });
-    if (mentor) {
-      mentor.passwordHash = newPasswordHash;
-      mentor.passwordChangedAt = new Date();
-      mentor.mustChangePassword = false;
-      await mentor.save();
-      updated = true;
-    }
-  }
-
-  if (!updated) {
+  if (!user) {
     return sendError(res, 'Account not found.', null, 404);
   }
+
+  user.passwordHash = newPasswordHash;
+  user.passwordChangedAt = new Date();
+  await user.save();
 
   return sendSuccess(res, 'Your password has been reset successfully. Please log in with your new password.');
 });
@@ -468,6 +426,7 @@ const updateProfile = asyncHandler(async (req, res) => {
     id: user._id,
     fullName: user.fullName,
     email: user.email,
+    role: user.role,
     mobile: user.mobile,
     college: user.college,
     department: user.department,
@@ -479,18 +438,16 @@ const updateProfile = asyncHandler(async (req, res) => {
 /**
  * @desc    Change password after verifying current password
  * @route   PUT /api/auth/change-password
- * @access  Auth (Any)
+ * @access  Auth (Student / Admin)
  */
 const changePassword = asyncHandler(async (req, res) => {
   const { currentPassword, newPassword } = req.body;
   const user = req.user;
 
   // Re-fetch with passwordHash
-  let entity;
-  if (req.userRole === 'mentor') {
-    entity = await Mentor.findById(user._id).select('+passwordHash');
-  } else {
-    entity = await User.findById(user._id).select('+passwordHash');
+  const entity = await User.findById(user._id).select('+passwordHash');
+  if (!entity) {
+    return sendError(res, 'User account not found.', null, 404);
   }
 
   const isMatch = await bcrypt.compare(currentPassword, entity.passwordHash);
@@ -501,9 +458,6 @@ const changePassword = asyncHandler(async (req, res) => {
   // Update hash
   entity.passwordHash = await bcrypt.hash(newPassword, 12);
   entity.passwordChangedAt = new Date();
-  if (req.userRole === 'mentor') {
-    entity.mustChangePassword = false;
-  }
   await entity.save();
 
   return sendSuccess(res, 'Password changed successfully. Old sessions have been invalidated.');
@@ -514,6 +468,7 @@ module.exports = {
   verifyOtp,
   resendOtp,
   loginUser,
+  loginMentor,
   forgotPassword,
   resetPassword,
   getMe,

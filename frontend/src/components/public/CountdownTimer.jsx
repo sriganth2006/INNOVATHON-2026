@@ -1,6 +1,6 @@
 /**
  * CountdownTimer.jsx — Interactive countdown timer for INNOVATHON 2026.
- * Decoupled from submission cutoff deadlines; transitions gracefully when elapsed.
+ * Theme: Taste 2.5 Dark Tech System (Midnight Navy & Electric Cyan, zero pure-white).
  */
 
 import React, { useState, useEffect } from 'react';
@@ -67,58 +67,58 @@ export default function CountdownTimer({ countdownTarget }) {
 
   return (
     <div
-      className="inline-flex flex-col items-center bg-slate-900/80 backdrop-blur-md border border-indigo-500/30 rounded-2xl p-4 sm:p-5 shadow-2xl"
+      className="inline-flex flex-col items-center bg-[#151E34]/95 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4 sm:p-5 shadow-xl shadow-black/30"
       aria-live="polite"
       aria-atomic="true"
     >
-      <div className="flex items-center gap-2 text-indigo-300 text-xs sm:text-sm font-semibold uppercase tracking-wider mb-3">
-        <Clock className="w-4 h-4 text-indigo-400 animate-pulse" />
+      <div className="flex items-center gap-2 text-cyan-400 text-xs sm:text-sm font-bold uppercase tracking-wider mb-3">
+        <Clock className="w-4 h-4 text-cyan-400 animate-pulse" />
         <span>{title}</span>
       </div>
 
       {timeLeft.isElapsed ? (
-        <div className="py-2 px-6 bg-indigo-600/20 border border-indigo-400/40 rounded-xl text-indigo-200 font-bold text-base sm:text-lg animate-fade-in">
+        <div className="py-2 px-6 bg-cyan-950/50 border border-cyan-800 rounded-xl text-cyan-300 font-bold text-base sm:text-lg">
           {fallbackMessage}
         </div>
       ) : (
         <div className="grid grid-cols-4 gap-2 sm:gap-3 text-center">
           {/* Days */}
-          <div className="flex flex-col items-center bg-slate-800/90 border border-slate-700/60 rounded-xl px-3 py-2 min-w-[58px] sm:min-w-[72px]">
+          <div className="flex flex-col items-center bg-[#0A0F1D] border border-slate-800 rounded-xl px-3 py-2 min-w-[58px] sm:min-w-[72px] shadow-inner">
             <span className="text-xl sm:text-3xl font-extrabold text-white tracking-tight">
               {pad(timeLeft.days)}
             </span>
-            <span className="text-[10px] sm:text-xs font-medium text-slate-400 uppercase mt-0.5">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase mt-0.5">
               Days
             </span>
           </div>
 
           {/* Hours */}
-          <div className="flex flex-col items-center bg-slate-800/90 border border-slate-700/60 rounded-xl px-3 py-2 min-w-[58px] sm:min-w-[72px]">
+          <div className="flex flex-col items-center bg-[#0A0F1D] border border-slate-800 rounded-xl px-3 py-2 min-w-[58px] sm:min-w-[72px] shadow-inner">
             <span className="text-xl sm:text-3xl font-extrabold text-white tracking-tight">
               {pad(timeLeft.hours)}
             </span>
-            <span className="text-[10px] sm:text-xs font-medium text-slate-400 uppercase mt-0.5">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase mt-0.5">
               Hours
             </span>
           </div>
 
           {/* Minutes */}
-          <div className="flex flex-col items-center bg-slate-800/90 border border-slate-700/60 rounded-xl px-3 py-2 min-w-[58px] sm:min-w-[72px]">
+          <div className="flex flex-col items-center bg-[#0A0F1D] border border-slate-800 rounded-xl px-3 py-2 min-w-[58px] sm:min-w-[72px] shadow-inner">
             <span className="text-xl sm:text-3xl font-extrabold text-white tracking-tight">
               {pad(timeLeft.minutes)}
             </span>
-            <span className="text-[10px] sm:text-xs font-medium text-slate-400 uppercase mt-0.5">
-              Mins
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase mt-0.5">
+              Minutes
             </span>
           </div>
 
           {/* Seconds */}
-          <div className="flex flex-col items-center bg-slate-800/90 border border-slate-700/60 rounded-xl px-3 py-2 min-w-[58px] sm:min-w-[72px]">
-            <span className="text-xl sm:text-3xl font-extrabold text-indigo-400 tracking-tight">
+          <div className="flex flex-col items-center bg-[#0A0F1D] border border-slate-800 rounded-xl px-3 py-2 min-w-[58px] sm:min-w-[72px] shadow-inner">
+            <span className="text-xl sm:text-3xl font-extrabold text-cyan-400 tracking-tight">
               {pad(timeLeft.seconds)}
             </span>
-            <span className="text-[10px] sm:text-xs font-medium text-slate-400 uppercase mt-0.5">
-              Secs
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase mt-0.5">
+              Seconds
             </span>
           </div>
         </div>

@@ -59,10 +59,10 @@ const getPublicResults = asyncHandler(async (req, res) => {
   const results = await RoundResult.find({ round, published: true })
     .populate({
       path: 'team',
-      select: 'teamId teamName college domain mentor',
+      select: 'teamId teamName college domain mentor mentorName',
       populate: {
         path: 'mentor',
-        select: 'name',
+        select: 'name fullName',
       },
     })
     .sort({ award: -1, status: 1, createdAt: 1 });
@@ -75,7 +75,7 @@ const getPublicResults = asyncHandler(async (req, res) => {
       teamName: r.team.teamName,
       college: r.team.college || '—',
       domain: r.team.domain || 'General',
-      mentorName: r.team.mentor ? r.team.mentor.name : '—',
+      mentorName: r.team.mentorName || (r.team.mentor ? (r.team.mentor.fullName || r.team.mentor.name) : '—'),
       status: r.status,
       award: r.award || null,
       publishedAt: r.publishedAt,
@@ -141,20 +141,15 @@ const getMyTeamResults = asyncHandler(async (req, res) => {
     let nextSteps = null;
     if (isSelected && roundName === 'Round 1') {
       nextSteps = {
-        action: 'round2_payment',
-        fee: settings.round2Fee,
-        paymentRequired: true,
+        action: team.paymentStatus === 'Verified' ? 'round2_submission' : 'round2_payment',
+        fee: settings.round2Fee || 1500,
+        paymentRequired: team.paymentStatus !== 'Verified',
       };
-    } else if (isSelected && roundName === 'Round 2') {
-      nextSteps = {
-        action: 'round3_payment',
-        fee: settings.round3Fee,
-        paymentRequired: true,
-      };
-    } else if (isSelected && roundName === 'Round 3') {
+    } else if (isSelected && (roundName === 'Round 2' || roundName === 'Round 3')) {
       nextSteps = {
         action: 'finale_venue',
         venue: settings.round3Venue,
+        paymentRequired: false,
       };
     }
 

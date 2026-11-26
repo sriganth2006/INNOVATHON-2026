@@ -101,9 +101,9 @@ export default function AdminRound1() {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-6 rounded-2xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#151E34] border border-slate-800 p-6 rounded-2xl shadow-sm">
         <div>
-          <div className="flex items-center space-x-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider mb-1">
+          <div className="flex items-center space-x-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-1">
             <FileText className="w-4 h-4" />
             <span>Round 1 Management</span>
           </div>
@@ -124,30 +124,30 @@ export default function AdminRound1() {
           <button
             onClick={() => fetchSubmissions(pagination.page)}
             disabled={loading}
-            className="inline-flex items-center px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition"
+            className="inline-flex items-center px-3.5 py-2 rounded-xl bg-[#0A0F1D] hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-semibold transition"
           >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
             Refresh
           </button>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-[#151E34] border border-slate-800 p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
         <form onSubmit={handleSearchSubmit} className="flex-1 flex items-center space-x-2">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search by Team ID (INN-2026-...) or Team Name..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-9 pr-4 py-2 bg-[#0A0F1D] border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-400"
             />
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white text-xs font-semibold transition shadow-sm"
           >
             Search
           </button>
@@ -157,7 +157,7 @@ export default function AdminRound1() {
           <select
             value={selectedDomain}
             onChange={(e) => setSelectedDomain(e.target.value)}
-            className="bg-slate-800 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="bg-[#0A0F1D] border border-slate-700 text-xs text-white rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-400"
           >
             <option value="">All Domains</option>
             {publicSettings?.domains?.map((d) => {
@@ -173,7 +173,7 @@ export default function AdminRound1() {
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="bg-slate-800 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="bg-[#0A0F1D] border border-slate-700 text-xs text-white rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-400"
           >
             <option value="">All Statuses</option>
             <option value="Under Review">Under Review</option>
@@ -183,10 +183,10 @@ export default function AdminRound1() {
       </div>
 
       {/* Submissions Table */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+      <div className="bg-[#151E34] border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-300">
-            <thead className="bg-slate-800/60 uppercase tracking-wider text-[11px] font-semibold text-slate-400 border-b border-slate-800">
+            <thead className="bg-[#0A0F1D] uppercase tracking-wider text-[11px] font-semibold text-slate-400 border-b border-slate-800">
               <tr>
                 <th className="py-3.5 px-4">Team</th>
                 <th className="py-3.5 px-4">Domain</th>
@@ -197,17 +197,17 @@ export default function AdminRound1() {
                 <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="py-12 text-center text-slate-500">
-                    <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+                  <td colSpan="7" className="py-12 text-center text-slate-400">
+                    <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
                     Loading submissions...
                   </td>
                 </tr>
               ) : submissions.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-12 text-center text-slate-500">
+                  <td colSpan="7" className="py-12 text-center text-slate-400">
                     No concept submissions found matching criteria.
                   </td>
                 </tr>
@@ -216,31 +216,31 @@ export default function AdminRound1() {
                   <tr key={sub._id} className="hover:bg-slate-800/40 transition">
                     <td className="py-3.5 px-4">
                       <div className="font-bold text-white text-sm">{sub.team?.teamName}</div>
-                      <div className="font-mono text-[11px] text-indigo-400">{sub.team?.teamId}</div>
+                      <div className="font-mono text-[11px] text-cyan-400 font-semibold">{sub.team?.teamId}</div>
                     </td>
                     <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
                         {sub.team?.domain}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 max-w-xs">
-                      <div className="font-semibold text-slate-200 truncate">{sub.title}</div>
+                      <div className="font-semibold text-white truncate">{sub.title}</div>
                       <div className="text-[11px] text-slate-400">{sub.team?.college}</div>
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-semibold text-slate-200">
-                        {sub.team?.mentor?.fullName || '—'}
+                        {sub.team?.mentorName || sub.team?.mentor?.fullName || 'Not Assigned'}
                       </div>
-                      <div className="font-mono text-[10px] text-slate-400">
-                        {sub.team?.mentor?.mentorId || '—'}
+                      <div className="text-[10px] text-slate-400">
+                        {sub.team?.mentorDepartment || sub.team?.mentor?.department || '—'}
                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-center">
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                           sub.status === 'Feedback Provided'
-                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                            : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                         }`}
                       >
                         {sub.status}
@@ -252,7 +252,7 @@ export default function AdminRound1() {
                     <td className="py-3.5 px-4 text-right">
                       <button
                         onClick={() => setInspectingSub(sub)}
-                        className="inline-flex items-center px-2.5 py-1 rounded-lg bg-indigo-600/80 hover:bg-indigo-600 text-white text-xs font-medium transition"
+                        className="inline-flex items-center px-2.5 py-1 rounded-lg bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white text-xs font-medium transition shadow-sm"
                       >
                         <Eye className="w-3.5 h-3.5 mr-1" />
                         Inspect
@@ -267,7 +267,7 @@ export default function AdminRound1() {
 
         {/* Pagination Bar */}
         {pagination.pages > 1 && (
-          <div className="p-4 bg-slate-800/40 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+          <div className="p-4 bg-[#0A0F1D] border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
             <div>
               Showing page {pagination.page} of {pagination.pages} ({pagination.total} submissions)
             </div>
@@ -275,14 +275,14 @@ export default function AdminRound1() {
               <button
                 disabled={pagination.page <= 1}
                 onClick={() => fetchSubmissions(pagination.page - 1)}
-                className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300"
+                className="px-3 py-1 rounded bg-[#151E34] border border-slate-700 hover:bg-slate-800 disabled:opacity-40 text-slate-300"
               >
                 Previous
               </button>
               <button
                 disabled={pagination.page >= pagination.pages}
                 onClick={() => fetchSubmissions(pagination.page + 1)}
-                className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-300"
+                className="px-3 py-1 rounded bg-[#151E34] border border-slate-700 hover:bg-slate-800 disabled:opacity-40 text-slate-300"
               >
                 Next
               </button>
@@ -293,11 +293,11 @@ export default function AdminRound1() {
 
       {/* Inspect Modal */}
       {inspectingSub && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl my-8 space-y-6">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#151E34] border border-slate-800 rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl my-8 space-y-6 text-white">
             <div className="flex items-start justify-between pb-4 border-b border-slate-800">
               <div>
-                <span className="font-mono text-xs font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
+                <span className="font-mono text-xs font-bold text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
                   {inspectingSub.team?.teamId} — {inspectingSub.team?.teamName}
                 </span>
                 <h2 className="text-2xl font-extrabold text-white mt-2">
@@ -316,14 +316,14 @@ export default function AdminRound1() {
             </div>
 
             {/* Document Sources */}
-            <div className="flex flex-wrap items-center gap-3 p-3.5 rounded-xl bg-slate-800/40 border border-slate-800 text-xs">
+            <div className="flex flex-wrap items-center gap-3 p-3.5 rounded-xl bg-[#0A0F1D] border border-slate-800 text-xs">
               <span className="text-slate-400 font-semibold uppercase">Documents:</span>
               {inspectingSub.files?.length > 0 && (
                 <button
                   onClick={() =>
                     handleDownload(inspectingSub._id, inspectingSub.files[0].originalName)
                   }
-                  className="inline-flex items-center px-3 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-600 text-white font-medium transition"
+                  className="inline-flex items-center px-3 py-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white font-medium transition shadow-sm"
                 >
                   <Download className="w-3.5 h-3.5 mr-1.5" />
                   Download PDF ({inspectingSub.files[0].originalName})
@@ -334,7 +334,7 @@ export default function AdminRound1() {
                   href={inspectingSub.driveLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium transition"
+                  className="inline-flex items-center px-3 py-1.5 rounded-lg bg-[#151E34] hover:bg-slate-800 border border-slate-700 text-cyan-400 font-medium transition"
                 >
                   <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
                   Open Google Drive Link
@@ -348,7 +348,7 @@ export default function AdminRound1() {
                 <h4 className="font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Abstract
                 </h4>
-                <div className="bg-slate-800/30 p-3.5 rounded-xl border border-slate-800 text-slate-200 whitespace-pre-wrap leading-relaxed">
+                <div className="bg-[#0A0F1D] p-3.5 rounded-xl border border-slate-800 text-slate-300 whitespace-pre-wrap leading-relaxed">
                   {inspectingSub.abstract}
                 </div>
               </div>
@@ -357,8 +357,8 @@ export default function AdminRound1() {
                 <h4 className="font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Problem Statement
                 </h4>
-                <div className="bg-slate-800/30 p-3.5 rounded-xl border border-slate-800 text-slate-200 whitespace-pre-wrap leading-relaxed">
-                  {inspectingSub.problemStatement}
+                <div className="bg-[#0A0F1D] p-3.5 rounded-xl border border-slate-800 text-slate-300 whitespace-pre-wrap leading-relaxed">
+                  {inspectingSub.problemStatement || <span className="text-slate-500 italic">Not provided</span>}
                 </div>
               </div>
 
@@ -366,8 +366,8 @@ export default function AdminRound1() {
                 <h4 className="font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Proposed Solution
                 </h4>
-                <div className="bg-slate-800/30 p-3.5 rounded-xl border border-slate-800 text-slate-200 whitespace-pre-wrap leading-relaxed">
-                  {inspectingSub.proposedSolution}
+                <div className="bg-[#0A0F1D] p-3.5 rounded-xl border border-slate-800 text-slate-300 whitespace-pre-wrap leading-relaxed">
+                  {inspectingSub.proposedSolution || <span className="text-slate-500 italic">Not provided</span>}
                 </div>
               </div>
 
@@ -375,8 +375,8 @@ export default function AdminRound1() {
                 <h4 className="font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Technology Stack
                 </h4>
-                <div className="bg-slate-800/30 p-3 rounded-xl border border-slate-800 text-slate-200 font-mono">
-                  {inspectingSub.techStack}
+                <div className="bg-[#0A0F1D] p-3 rounded-xl border border-slate-800 text-cyan-400 font-mono">
+                  {inspectingSub.techStack || <span className="text-slate-500 italic font-sans">Not specified</span>}
                 </div>
               </div>
             </div>
@@ -393,10 +393,10 @@ export default function AdminRound1() {
                   {inspectingSub.mentorFeedback.map((fb, idx) => (
                     <div
                       key={idx}
-                      className="p-3 rounded-xl bg-slate-800/40 border border-slate-800 text-xs space-y-1"
+                      className="p-3 rounded-xl bg-[#0A0F1D] border border-slate-800 text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-semibold text-indigo-400">
+                        <span className="font-semibold text-cyan-400">
                           {fb.mentor?.fullName || 'Faculty Mentor'} ({fb.mentor?.mentorId})
                         </span>
                         <span className="text-slate-500">
@@ -413,7 +413,7 @@ export default function AdminRound1() {
             <div className="pt-3 flex justify-end">
               <button
                 onClick={() => setInspectingSub(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition"
               >
                 Close
               </button>

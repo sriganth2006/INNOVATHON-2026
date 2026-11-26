@@ -10,7 +10,12 @@
 'use strict';
 
 // Step 1: Validate env vars FIRST — before any other require that might read them
-require('dotenv').config();
+const path = require('path');
+const dotenv = require('dotenv');
+// Try loading backend/.env first, then current working directory .env
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+dotenv.config();
+
 const { validateEnv } = require('./config/env');
 validateEnv();
 
@@ -61,6 +66,10 @@ process.on('unhandledRejection', (reason) => {
 process.on('uncaughtException', (err) => {
   console.error('[PROCESS] Uncaught Exception:', err);
   process.exit(1);
+});
+
+process.on('exit', (code) => {
+  console.log(`[PROCESS] Process exiting with exit code: ${code}`);
 });
 
 start();

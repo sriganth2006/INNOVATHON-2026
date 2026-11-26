@@ -19,11 +19,17 @@ import StudentDashboard from './pages/student/StudentDashboard';
 import PaymentPage from './pages/student/PaymentPage';
 import Round2Submission from './pages/student/Round2Submission';
 import Round3Info from './pages/student/Round3Info';
+import StudentTeamPage from './pages/student/StudentTeamPage';
+import StudentSubmissionsPage from './pages/student/StudentSubmissionsPage';
+import StudentSchedulePage from './pages/student/StudentSchedulePage';
+import StudentAnnouncementsPage from './pages/student/StudentAnnouncementsPage';
+import StudentProfilePage from './pages/student/StudentProfilePage';
+import StudentLayout from './layouts/StudentLayout';
+import ErrorBoundary from './components/common/ErrorBoundary';
 
 import DashboardLayout from './layouts/DashboardLayout';
 import AdminOverview from './pages/admin/AdminOverview';
 import AdminStudents from './pages/admin/AdminStudents';
-import AdminMentors from './pages/admin/AdminMentors';
 import AdminTeams from './pages/admin/AdminTeams';
 import AdminTeamDetails from './pages/admin/AdminTeamDetails';
 import AdminRound1 from './pages/admin/AdminRound1';
@@ -47,7 +53,8 @@ function App() {
             },
           }}
         />
-        <Routes>
+        <ErrorBoundary>
+          <Routes>
           {/* Public Portal Views (wrapped in PublicLayout) */}
           <Route element={<PublicLayout />}>
             <Route path="/" element={<HomePage />} />
@@ -55,49 +62,34 @@ function App() {
             <Route path="/guidelines" element={<GuidelinesPage />} />
             <Route path="/faqs" element={<FaqPage />} />
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="/results" element={<ResultsPage />} />
           </Route>
 
           {/* Standalone Public Pages (Preserved) */}
           <Route path="/health" element={<HealthCheckPage />} />
-          <Route path="/results" element={<ResultsPage />} />
           <Route path="/apply" element={<ApplyPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
-          {/* Student Protected Routes */}
-          <Route path="/student/dashboard" element={<Navigate to="/dashboard" replace />} />
+          {/* Student Protected Portal (wrapped in StudentLayout) */}
           <Route
-            path="/dashboard"
             element={
               <ProtectedRoute allowedRoles={['student']}>
-                <StudentDashboard />
+                <StudentLayout />
               </ProtectedRoute>
             }
-          />
-          <Route
-            path="/student/payment"
-            element={
-              <ProtectedRoute allowedRoles={['student']}>
-                <PaymentPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/student/round2"
-            element={
-              <ProtectedRoute allowedRoles={['student']}>
-                <Round2Submission />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/student/round3"
-            element={
-              <ProtectedRoute allowedRoles={['student']}>
-                <Round3Info />
-              </ProtectedRoute>
-            }
-          />
+          >
+            <Route path="/dashboard" element={<StudentDashboard />} />
+            <Route path="/student/dashboard" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/student/team" element={<StudentTeamPage />} />
+            <Route path="/student/payment" element={<PaymentPage />} />
+            <Route path="/student/submissions" element={<StudentSubmissionsPage />} />
+            <Route path="/student/round2" element={<Round2Submission />} />
+            <Route path="/student/round3" element={<Round3Info />} />
+            <Route path="/student/schedule" element={<StudentSchedulePage />} />
+            <Route path="/student/announcements" element={<StudentAnnouncementsPage />} />
+            <Route path="/student/profile" element={<StudentProfilePage />} />
+          </Route>
 
           {/* Admin Portal (With DashboardLayout) */}
           <Route
@@ -109,7 +101,7 @@ function App() {
           >
             <Route path="/admin/overview" element={<AdminOverview />} />
             <Route path="/admin/students" element={<AdminStudents />} />
-            <Route path="/admin/mentors" element={<AdminMentors />} />
+            <Route path="/admin/mentors" element={<Navigate to="/admin/teams" replace />} />
             <Route path="/admin/teams" element={<AdminTeams />} />
             <Route path="/admin/teams/:id" element={<AdminTeamDetails />} />
             <Route path="/admin/submissions" element={<AdminSubmissions />} />
@@ -124,6 +116,7 @@ function App() {
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+      </ErrorBoundary>
       </BrowserRouter>
     </AuthProvider>
   );

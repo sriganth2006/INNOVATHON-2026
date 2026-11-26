@@ -37,13 +37,26 @@ export const settingsService = {
     return res.data;
   },
 
+  // ── Event Schedule (Admin Controlled) ──────────────────────────────────────
+  getEventSchedule: async () => {
+    const res = await api.get('/settings/schedule');
+    return res.data;
+  },
+
+  updateEventSchedule: async (scheduleData) => {
+    const res = await api.put('/settings/schedule', scheduleData);
+    return res.data;
+  },
+
+  // ── Payment Configuration ──────────────────────────────────────────────────
+  updatePaymentConfig: async (configData) => {
+    const res = await api.put('/settings/payment-config', configData);
+    return res.data;
+  },
+
   // ── Guidelines PDF (Preserved Phase 8) ──────────────────────────────────────
   uploadGuidelinesPdf: async (formData) => {
-    const res = await api.post('/settings/guidelines', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    const res = await api.post('/settings/guidelines', formData);
     return res.data;
   },
 

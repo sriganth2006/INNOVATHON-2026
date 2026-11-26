@@ -117,7 +117,20 @@ const streamPaymentScreenshot = asyncHandler(async (req, res) => {
   const { paymentId } = req.params;
 
   const payment = await Payment.findById(paymentId).populate('team');
-  if (!payment || !payment.screenshot?.storedName) {
+  if (!payment) {
+    return sendError(res, 'Payment record not found.', null, 404);
+  }
+
+  let screenshot = payment.screenshot;
+  if (!screenshot || !screenshot.storedName) {
+    const Submission = require('../models/Submission');
+    const sub = await Submission.findOne({ team: payment.team?._id || payment.team, round: payment.round || 2 });
+    if (sub && sub.paymentScreenshot && sub.paymentScreenshot.storedName) {
+      screenshot = sub.paymentScreenshot;
+    }
+  }
+
+  if (!screenshot || !screenshot.storedName) {
     return sendError(res, 'Payment screenshot record not found.', null, 404);
   }
 
@@ -126,11 +139,9 @@ const streamPaymentScreenshot = asyncHandler(async (req, res) => {
   const userRole = req.userRole || user.role;
 
   const isAdmin = userRole === 'admin';
-  const isTeamMember =
-    userRole === 'student' &&
-    team &&
-    Array.isArray(team.members) &&
-    team.members.some((m) => m.toString() === user._id.toString());
+  const isLeader = team?.leader?.toString() === user._id.toString();
+  const isMember = Array.isArray(team?.members) && team.members.some((m) => (m._id || m).toString() === user._id.toString());
+  const isTeamMember = userRole === 'student' && (isLeader || isMember);
 
   const mentorRef = team?.mentor?._id || team?.mentor;
   const isAssignedMentor =
@@ -144,7 +155,7 @@ const streamPaymentScreenshot = asyncHandler(async (req, res) => {
 
   let resolvedPath;
   try {
-    resolvedPath = resolveContainedFilePath(UPLOAD_PAYMENT_DIR, payment.screenshot.storedName);
+    resolvedPath = resolveContainedFilePath(UPLOAD_PAYMENT_DIR, screenshot.storedName);
     await fs.promises.access(resolvedPath, fs.constants.R_OK);
   } catch {
     return sendError(res, 'Payment screenshot file not found on storage server.', null, 404);
@@ -178,10 +189,12 @@ const listPayments = asyncHandler(async (req, res) => {
   }
 
   let payments = await Payment.find(query)
-    .populate(
-      'team',
-      'teamId teamName domain college paymentAmount paymentStatus round3PaymentAmount round3PaymentStatus currentRound'
-    )
+    .populate({
+      path: 'team',
+      select:
+        'teamId teamName domain college leader paymentAmount paymentStatus round3PaymentAmount round3PaymentStatus currentRound',
+      populate: { path: 'leader', select: 'fullName email mobile' },
+    })
     .populate('submittedBy', 'fullName email mobile')
     .populate('verifiedBy', 'fullName email')
     .sort({ createdAt: -1 });
@@ -196,9 +209,31 @@ const listPayments = asyncHandler(async (req, res) => {
     });
   }
 
+  // Aggregate metrics for Admin Dashboard
+  const [totalShortlisted, pendingTeamsCount, allVerifiedPayments, allRejectedPayments] = await Promise.all([
+    Team.countDocuments({
+      $or: [
+        { status: 'Qualified for Next Round' },
+        { paymentStatus: { $ne: 'Not Required' } },
+      ],
+    }),
+    Team.countDocuments({ paymentStatus: 'Pending' }),
+    Payment.find({ status: 'Verified' }),
+    Payment.find({ status: 'Rejected' }),
+  ]);
+
+  const totalRevenue = allVerifiedPayments.reduce((sum, p) => sum + (p.amount || 1500), 0);
+
   return sendSuccess(res, 'Payments retrieved successfully.', {
     count: payments.length,
     payments,
+    stats: {
+      totalShortlisted,
+      totalSuccessful: allVerifiedPayments.length,
+      totalPending: pendingTeamsCount,
+      totalFailed: allRejectedPayments.length,
+      totalRevenue,
+    },
   });
 });
 
@@ -220,13 +255,8 @@ const verifyPayment = asyncHandler(async (req, res) => {
     resultTeam = result.team;
   });
 
-  const isRound3 = resultPayment.round === 3;
-  const notifTitle = isRound3
-    ? 'Round 3 Registration Payment Verified'
-    : 'Round 2 Registration Payment Verified';
-  const notifMsg = isRound3
-    ? `Your Round 3 registration fee of ₹${resultPayment.amount} has been verified by the administrator. Round 3 Finalist logistics are now unlocked!`
-    : `Your Round 2 registration fee of ₹${resultPayment.amount} has been verified by the administrator. Round 2 submission is now unlocked!`;
+  const notifTitle = 'Registration Payment Verified';
+  const notifMsg = `Your team registration fee of ₹${resultPayment.amount} has been verified by the administrator. Round 2 technical submission is now unlocked!`;
 
   // Post-commit notification to the team
   try {
@@ -244,9 +274,7 @@ const verifyPayment = asyncHandler(async (req, res) => {
 
   return sendSuccess(
     res,
-    isRound3
-      ? 'Round 3 payment verified successfully. Team confirmed for Round 3.'
-      : 'Payment verified successfully. Team advanced to Round 2.',
+    'Payment verified successfully. Team registration confirmed and Round 2 unlocked.',
     {
       payment: resultPayment,
       team: resultTeam,

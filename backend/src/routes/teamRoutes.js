@@ -15,16 +15,20 @@ const {
   cancelJoinRequest,
   respondJoinRequest,
   removeMember,
+  addMember,
   updateTeamDomain,
+  updateTeamMentor,
 } = require('../controllers/teamController');
 
 const {
   createTeamValidator,
+  updateTeamMentorValidator,
   joinTeamValidator,
   respondRequestValidator,
   updateDomainValidator,
   requestIdParamValidator,
   memberIdParamValidator,
+  addMemberValidator,
 } = require('../validators/teamValidators');
 
 const { validate } = require('../middleware/validateMiddleware');
@@ -42,8 +46,11 @@ router.get('/my', getMyTeam);
 router.post('/join', joinTeamValidator, validate, sendJoinRequest);
 router.delete('/requests/:requestId', requestIdParamValidator, validate, cancelJoinRequest);
 router.patch('/requests/:requestId', requestIdParamValidator, respondRequestValidator, validate, respondJoinRequest);
+router.post('/:teamId/members', addMemberValidator, validate, addMember);
+router.post('/members', addMemberValidator, validate, addMember);
 router.delete('/:teamId/members/:memberId', memberIdParamValidator, validate, removeMember);
 router.delete('/members/:memberId', memberIdParamValidator, validate, removeMember);
 router.put('/domain', updateDomainValidator, validate, updateTeamDomain);
+router.put('/mentor', updateTeamMentorValidator, validate, updateTeamMentor);
 
 module.exports = router;

@@ -313,8 +313,8 @@ async function generateDynamicGuidelinesPdf(res, settings = {}) {
   const eventName = settings.eventName || 'INNOVATHON 2026';
   const tagline = settings.tagline || 'Innovate. Build. Transform.';
   const organizer = settings.organizer || 'Craffix Web Technologies';
-  const aboutText = settings.aboutText || 'INNOVATHON 2026 is an inter-college technical hackathon designed to foster technological innovation, collaborative problem-solving, and hands-on software development among student innovators across institutions.';
-  const teamMin = settings.teamSize?.min || 4;
+  const aboutText = settings.aboutText || 'INNOVATHON 2026 is a technical hackathon designed to foster technological innovation, collaborative problem-solving, and hands-on software development among student innovators across institutions.';
+  const teamMin = settings.teamSize?.min || 3;
   const teamMax = settings.teamSize?.max || 5;
   const round2Fee = typeof settings.round2Fee === 'number' ? settings.round2Fee : 500;
   const round3Fee = typeof settings.round3Fee === 'number' ? settings.round3Fee : 1000;
@@ -364,7 +364,7 @@ async function generateDynamicGuidelinesPdf(res, settings = {}) {
   const domains = Array.isArray(settings.domains) && settings.domains.length > 0
     ? settings.domains
     : [
-        { name: 'AI and Intelligent Automation', description: 'Intelligent systems, predictive models, and autonomous solutions using AI/ML and workflow automation.' },
+        { name: 'Agentic AI', description: 'Intelligent systems, predictive models, autonomous agents, and multi-agent workflows using AI/ML and automation.' },
         { name: 'Smart Campus and Education', description: 'Transform collegiate learning, administrative efficiency, and campus life through modern platforms.' },
         { name: 'Business and Industry 4.0', description: 'Automated operations, operational intelligence, and financial workflows for enterprises.' },
         { name: 'Social Impact and Sustainability', description: 'Societal challenges, environmental sustainability, civic engagement, and community wellbeing.' },

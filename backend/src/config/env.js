@@ -9,7 +9,7 @@ function validateEnv() {
   const errors = [];
 
   // Always required
-  const always = ['NODE_ENV', 'PORT', 'DB_TARGET', 'JWT_SECRET', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'ADMIN_NAME'];
+  const always = ['NODE_ENV', 'DB_TARGET', 'JWT_SECRET', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'ADMIN_NAME'];
   for (const key of always) {
     if (!process.env[key]) {
       errors.push(`Missing required env var: ${key}`);

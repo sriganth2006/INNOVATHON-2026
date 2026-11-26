@@ -22,13 +22,95 @@ const {
 const { UPLOAD_QR_DIR, UPLOAD_GUIDELINES_DIR } = require('../middleware/uploadMiddleware');
 const exportService = require('../services/exportService');
 
+const FALLBACK_DOMAINS = [
+  {
+    name: 'Agentic AI',
+    description:
+      'Build intelligent systems, predictive models, autonomous agents, and multi-agent workflows that harness artificial intelligence, machine learning, and automation.',
+    icon: '🤖',
+    tracks: [
+      'AI-powered career readiness and skill-gap analysis',
+      'Intelligent document processing',
+      'Customer-support ticket triage',
+      'Regional-language digital assistants',
+      'AI meeting notes and action tracking',
+      'Customer review and sentiment insights',
+      'AI-assisted code quality and learning review',
+    ],
+  },
+  {
+    name: 'Smart Campus and Education',
+    description:
+      'Transform collegiate learning, administrative efficiency, and campus life through modern digital platforms and student services.',
+    icon: '🎓',
+    tracks: [
+      'Student skill passports and employability tracking',
+      'Campus complaint and maintenance portals',
+      'Placement preparation and mock interviews',
+      'Laboratory and campus resource booking',
+      'Project-team and mentor matching',
+      'Personalised learning progress and study planning',
+    ],
+  },
+  {
+    name: 'Business and Industry 4.0',
+    description:
+      'Empower enterprises and small businesses with automated operations, operational intelligence, and financial workflows.',
+    icon: '💼',
+    tracks: [
+      'Small-business operations platforms',
+      'Inventory and demand forecasting',
+      'Employee workload and task allocation',
+      'Invoice reconciliation and payment follow-up',
+      'Customer relationship and sales follow-up systems',
+      'Business data analytics with natural-language insights',
+    ],
+  },
+  {
+    name: 'Social Impact and Sustainability',
+    description:
+      'Tackle societal challenges, environmental sustainability, civic engagement, and community wellbeing with technology.',
+    icon: '🌱',
+    tracks: [
+      'Farmer-to-buyer produce marketplaces',
+      'Waste collection and recycling coordination',
+      'Accessible digital communication',
+      'Community incident reporting and resource coordination',
+      'Water usage monitoring and conservation',
+      'Public grievance and civic issue tracking',
+    ],
+  },
+];
+
+// ── In-Memory Settings Cache (Fast Sub-millisecond reads) ─────────────────────
+let cachedSettingsDoc = null;
+let cachedSettingsTime = 0;
+const SETTINGS_CACHE_TTL_MS = 30 * 1000; // 30s cache
+
+async function getDefaultSettings() {
+  if (cachedSettingsDoc && Date.now() - cachedSettingsTime < SETTINGS_CACHE_TTL_MS) {
+    return cachedSettingsDoc;
+  }
+  const settings = await HackathonSettings.findOne({ key: 'default' });
+  if (settings) {
+    cachedSettingsDoc = settings;
+    cachedSettingsTime = Date.now();
+  }
+  return settings;
+}
+
+function invalidateSettingsCache() {
+  cachedSettingsDoc = null;
+  cachedSettingsTime = 0;
+}
+
 /**
  * @desc    Fetch public event settings (domains, teamSize rules, etc.)
  * @route   GET /api/settings/public
  * @access  Public
  */
 const getPublicSettings = asyncHandler(async (req, res) => {
-  const settings = await HackathonSettings.findOne({ key: 'default' });
+  const settings = await getDefaultSettings();
 
   if (!settings) {
     return sendError(res, 'Hackathon settings not initialized.', null, 404);
@@ -42,10 +124,10 @@ const getPublicSettings = asyncHandler(async (req, res) => {
     aboutObjectives: (settings.aboutObjectives || []).sort((a, b) => (a.order || 0) - (b.order || 0)),
     organizerDetails: settings.organizerDetails || {},
     teamSize: {
-      min: settings.teamSize?.min || 4,
+      min: settings.teamSize?.min || 3,
       max: settings.teamSize?.max || 5,
     },
-    domains: settings.domains || [],
+    domains: (settings.domains && settings.domains.length > 0) ? settings.domains : FALLBACK_DOMAINS,
     rounds: settings.rounds || [],
     importantDates: settings.importantDates || [],
     teamRules: settings.teamRules || [],
@@ -85,8 +167,21 @@ const getPublicSettings = asyncHandler(async (req, res) => {
     round1Deadline: settings.round1Deadline,
     round2Open: settings.round2Open,
     round2Deadline: settings.round2Deadline,
-    round2Fee: settings.round2Fee ?? 500,
-    round3Fee: settings.round3Fee ?? 1000,
+    round2Fee: settings.round2Fee ?? 1500,
+    round3Fee: settings.round3Fee ?? 0,
+    paymentInstructions:
+      settings.paymentInstructions ||
+      '1. Scan the official UPI QR code or copy the UPI ID.\n2. Complete a single one-time ₹1,500 registration payment for your team via any UPI app.\n3. Note down the 12-digit UPI Transaction ID / UTR number from the bank confirmation.\n4. Upload the payment receipt screenshot and submit proof for admin review.',
+    eventSchedule: settings.eventSchedule || {
+      round1Date: new Date('2026-12-09T00:00:00.000+05:30'),
+      round2Date: new Date('2026-12-16T00:00:00.000+05:30'),
+      round3Day1Date: new Date('2026-12-21T00:00:00.000+05:30'),
+      round3Day2Date: new Date('2026-12-22T00:00:00.000+05:30'),
+      round1Description: 'Online Abstract & Concept Paper Submission',
+      round2Description: 'Online Prototype & Architecture Review (Shortlisted Teams)',
+      round3Description: '24-Hour On-Campus Grand Finale Hackathon',
+      round3ReportingInfo: 'Reporting Time: 08:30 AM IST. Sri Ramakrishna Institute of Technology, Coimbatore.',
+    },
   });
 });
 
@@ -102,7 +197,7 @@ const uploadPaymentQr = asyncHandler(async (req, res) => {
 
   const isValidImage = await verifyImageMagicBytes(req.file.path);
   if (!isValidImage) {
-    await fs.promises.unlink(req.file.path).catch(() => {});
+    await fs.promises.unlink(req.file.path).catch(() => { });
     return sendError(res, 'Invalid file format: QR code must be a valid PNG, JPG, or WEBP image.', null, 400);
   }
 
@@ -115,7 +210,7 @@ const uploadPaymentQr = asyncHandler(async (req, res) => {
   if (settings.paymentQrPath) {
     const oldPath = path.join(UPLOAD_QR_DIR, settings.paymentQrPath);
     if (fs.existsSync(oldPath)) {
-      await fs.promises.unlink(oldPath).catch(() => {});
+      await fs.promises.unlink(oldPath).catch(() => { });
     }
   }
 
@@ -123,11 +218,15 @@ const uploadPaymentQr = asyncHandler(async (req, res) => {
   if (req.body.upiId) {
     settings.upiId = req.body.upiId.trim();
   }
+  if (req.body.paymentInstructions) {
+    settings.paymentInstructions = req.body.paymentInstructions.trim();
+  }
   await settings.save();
 
   return sendSuccess(res, 'UPI QR code uploaded successfully.', {
     qrFilename: settings.paymentQrPath,
     upiId: settings.upiId,
+    paymentInstructions: settings.paymentInstructions,
   });
 });
 
@@ -138,35 +237,56 @@ const uploadPaymentQr = asyncHandler(async (req, res) => {
  */
 const streamPaymentQr = asyncHandler(async (req, res) => {
   const settings = await HackathonSettings.findOne({ key: 'default' });
-  if (!settings || !settings.paymentQrPath) {
+  let qrFilename = settings?.paymentQrPath;
+
+  // Resilient fallback: If no paymentQrPath or file missing, look for latest file in UPLOAD_QR_DIR
+  let resolvedPath = null;
+  if (qrFilename) {
+    try {
+      const candidate = resolveContainedFilePath(UPLOAD_QR_DIR, qrFilename);
+      await fs.promises.access(candidate, fs.constants.R_OK);
+      resolvedPath = candidate;
+    } catch {
+      resolvedPath = null;
+    }
+  }
+
+  if (!resolvedPath) {
+    try {
+      const files = await fs.promises.readdir(UPLOAD_QR_DIR);
+      const qrFiles = files.filter((f) => /^qr-.*\.(png|jpe?g|webp)$/i.test(f));
+      if (qrFiles.length > 0) {
+        // Pick the latest file
+        qrFiles.sort((a, b) => {
+          const statA = fs.statSync(path.join(UPLOAD_QR_DIR, a));
+          const statB = fs.statSync(path.join(UPLOAD_QR_DIR, b));
+          return statB.mtimeMs - statA.mtimeMs;
+        });
+        qrFilename = qrFiles[0];
+        resolvedPath = path.join(UPLOAD_QR_DIR, qrFilename);
+        // Self-heal settings record in database
+        if (settings) {
+          settings.paymentQrPath = qrFilename;
+          await settings.save().catch(() => {});
+        }
+      }
+    } catch {
+      resolvedPath = null;
+    }
+  }
+
+  if (!resolvedPath) {
     return sendError(res, 'UPI QR code has not been uploaded by the administrator.', null, 404);
   }
 
-  const user = req.user;
-  const userRole = req.userRole || user.role;
-
-  if (userRole !== 'admin') {
-    // Student authorization: must belong to a team with payment requirement
-    const team = await Team.findOne({ members: user._id });
-    if (!team) {
-      return sendError(res, 'Access denied: you do not belong to any hackathon team.', null, 403);
-    }
-    if (team.paymentStatus === 'Not Required' && team.status !== 'Qualified for Next Round') {
-      return sendError(res, 'Access denied: your team is not currently required to make a payment.', null, 403);
-    }
+  const userRole = req.userRole || req.user?.role;
+  if (userRole !== 'admin' && userRole !== 'student') {
+    return sendError(res, 'Access denied.', null, 403);
   }
 
-  let resolvedPath;
-  try {
-    resolvedPath = resolveContainedFilePath(UPLOAD_QR_DIR, settings.paymentQrPath);
-    await fs.promises.access(resolvedPath, fs.constants.R_OK);
-  } catch {
-    return sendError(res, 'QR image file not found on storage server.', null, 404);
-  }
-
-  const ext = path.extname(settings.paymentQrPath).toLowerCase();
+  const ext = path.extname(qrFilename).toLowerCase();
   const mimeType = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
-  const downloadName = sanitizeDownloadFilename(settings.paymentQrPath, 'upi-qr.png');
+  const downloadName = sanitizeDownloadFilename(qrFilename, 'upi-qr.png');
 
   res.setHeader('Content-Type', mimeType);
   res.setHeader('Content-Disposition', `inline; filename="${downloadName}"`);
@@ -215,13 +335,19 @@ const updateRound3Venue = asyncHandler(async (req, res) => {
  * @access  Auth (Admin, or Student qualified for Round 3 / Finalist)
  */
 const getRound3Venue = asyncHandler(async (req, res) => {
-  const settings = await HackathonSettings.findOne({ key: 'default' });
+  const settings = (await getDefaultSettings()) || (await HackathonSettings.findOne({ key: 'default' }));
+  const user = req.user;
+  const userRole = req.userRole || user?.role;
+
+  if (userRole === 'admin') {
+    return sendSuccess(res, 'Round 3 venue logistics retrieved.', {
+      round3Venue: settings?.round3Venue || null,
+    });
+  }
+
   if (!settings || !settings.round3Venue) {
     return sendError(res, 'Round 3 venue details have not been published yet.', null, 404);
   }
-
-  const user = req.user;
-  const userRole = req.userRole || user.role;
 
   if (userRole !== 'admin') {
     const team = await Team.findOne({ members: user._id });
@@ -280,7 +406,7 @@ const updateRound2Fee = asyncHandler(async (req, res) => {
  */
 const getRound2Fee = asyncHandler(async (req, res) => {
   const settings = await HackathonSettings.findOne({ key: 'default' });
-  const round2Fee = settings?.round2Fee ?? 500;
+  const round2Fee = settings?.round2Fee ?? 1500;
 
   return sendSuccess(res, 'Round 2 fee retrieved.', {
     round2Fee,
@@ -322,7 +448,7 @@ const updateRound3Fee = asyncHandler(async (req, res) => {
  */
 const getRound3Fee = asyncHandler(async (req, res) => {
   const settings = await HackathonSettings.findOne({ key: 'default' });
-  const round3Fee = settings?.round3Fee ?? 1000;
+  const round3Fee = settings?.round3Fee ?? 0;
 
   return sendSuccess(res, 'Round 3 fee retrieved.', {
     round3Fee,
@@ -342,7 +468,7 @@ const uploadGuidelinesPdf = asyncHandler(async (req, res) => {
 
   const isValidPdf = await verifyPdfMagicBytes(req.file.path);
   if (!isValidPdf) {
-    await fs.promises.unlink(req.file.path).catch(() => {});
+    await fs.promises.unlink(req.file.path).catch(() => { });
     return sendError(res, 'Invalid file format: File must be a valid PDF document with %PDF- header.', null, 400);
   }
 
@@ -363,7 +489,7 @@ const uploadGuidelinesPdf = asyncHandler(async (req, res) => {
   if (oldFilename && oldFilename !== req.file.filename) {
     const oldPath = path.join(UPLOAD_GUIDELINES_DIR, oldFilename);
     if (fs.existsSync(oldPath)) {
-      await fs.promises.unlink(oldPath).catch(() => {});
+      await fs.promises.unlink(oldPath).catch(() => { });
     }
   }
 
@@ -389,7 +515,7 @@ const deleteCustomGuidelinesPdf = asyncHandler(async (req, res) => {
   if (settings.guidelinesPdfPath) {
     const filePath = path.join(UPLOAD_GUIDELINES_DIR, settings.guidelinesPdfPath);
     if (fs.existsSync(filePath)) {
-      await fs.promises.unlink(filePath).catch(() => {});
+      await fs.promises.unlink(filePath).catch(() => { });
     }
   }
 
@@ -567,20 +693,20 @@ const updateSettingsContent = asyncHandler(async (req, res) => {
       mapEmbedUrl: contactInfo.mapEmbedUrl !== undefined ? String(contactInfo.mapEmbedUrl).trim() : settings.contactInfo?.mapEmbedUrl,
       organizers: Array.isArray(contactInfo.organizers)
         ? contactInfo.organizers
-            .map((org, idx) => ({
-              name: String(org.name || '').trim(),
-              role: String(org.role || '').trim(),
-              email: org.email ? String(org.email).trim().toLowerCase() : '',
-              phone: org.phone ? String(org.phone).trim() : '',
-              order: typeof org.order === 'number' ? org.order : idx,
-            }))
-            .filter((org) => org.name && org.role)
+          .map((org, idx) => ({
+            name: String(org.name || '').trim(),
+            role: String(org.role || '').trim(),
+            email: org.email ? String(org.email).trim().toLowerCase() : '',
+            phone: org.phone ? String(org.phone).trim() : '',
+            order: typeof org.order === 'number' ? org.order : idx,
+          }))
+          .filter((org) => org.name && org.role)
         : settings.contactInfo?.organizers || [],
       socialLinks: Array.isArray(contactInfo.socialLinks)
         ? contactInfo.socialLinks.map((s) => ({
-            platform: String(s.platform || '').trim(),
-            url: String(s.url || '').trim(),
-          })).filter((s) => s.platform && s.url)
+          platform: String(s.platform || '').trim(),
+          url: String(s.url || '').trim(),
+        })).filter((s) => s.platform && s.url)
         : settings.contactInfo?.socialLinks || [],
     };
   }
@@ -728,6 +854,235 @@ const updateFaqs = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * @desc    Update admin payment configuration (UPI ID, payment instructions) without file upload
+ * @route   PUT /api/settings/payment-config
+ * @access  Auth (Admin)
+ */
+const updatePaymentConfig = asyncHandler(async (req, res) => {
+  const { upiId, paymentInstructions } = req.body;
+
+  let settings = await HackathonSettings.findOne({ key: 'default' });
+  if (!settings) {
+    settings = await HackathonSettings.create({ key: 'default' });
+  }
+
+  if (upiId !== undefined) {
+    settings.upiId = upiId.trim();
+  }
+  if (paymentInstructions !== undefined) {
+    settings.paymentInstructions = paymentInstructions.trim();
+  }
+
+  await settings.save();
+
+  return sendSuccess(res, 'Payment configuration updated successfully.', {
+    upiId: settings.upiId,
+    paymentInstructions: settings.paymentInstructions,
+    hasQr: !!settings.paymentQrPath,
+  });
+});
+
+/**
+ * @desc    Get configured event schedule (Single Source of Truth)
+ * @route   GET /api/settings/schedule
+ * @access  Public / Participant
+ */
+const getEventSchedule = asyncHandler(async (req, res) => {
+  let settings = await getDefaultSettings();
+  if (!settings) {
+    settings = await HackathonSettings.findOne({ key: 'default' });
+    if (!settings) {
+      settings = await HackathonSettings.create({ key: 'default' });
+    }
+  }
+
+  const defaultSchedule = {
+    round1StartDate: new Date('2026-11-01T09:00:00.000+05:30'),
+    round1EndDate: new Date('2026-12-09T18:00:00.000+05:30'),
+    round1Date: new Date('2026-12-09T18:00:00.000+05:30'),
+    round1Description: 'Online Abstract & Concept Paper Submission',
+    round2StartDate: new Date('2026-12-10T09:00:00.000+05:30'),
+    round2EndDate: new Date('2026-12-16T18:00:00.000+05:30'),
+    round2Date: new Date('2026-12-16T18:00:00.000+05:30'),
+    round2Description: 'Online Prototype & Architecture Review (Shortlisted Teams)',
+    round3Day1Date: new Date('2026-12-21T08:30:00.000+05:30'),
+    round3Day2Date: new Date('2026-12-22T17:00:00.000+05:30'),
+    round3ReportingTime: '08:30 AM IST',
+    round3Description: '24-Hour On-Campus Grand Finale Hackathon',
+    round3ReportingInfo: 'Reporting Time: 08:30 AM IST. Sri Ramakrishna Institute of Technology, Coimbatore.',
+  };
+
+  const schedule = settings.eventSchedule || defaultSchedule;
+
+  const now = Date.now();
+  const calculateWindowStatus = (start, end) => {
+    const startTime = start ? new Date(start).getTime() : 0;
+    const endTime = end ? new Date(end).getTime() : Infinity;
+
+    if (now < startTime) {
+      return {
+        status: 'NOT_STARTED',
+        label: 'Submission Not Started',
+        opensInMs: Math.max(0, startTime - now),
+        closesInMs: Math.max(0, endTime - now),
+      };
+    }
+    if (now > endTime) {
+      return {
+        status: 'CLOSED',
+        label: 'Submission Closed',
+        opensInMs: 0,
+        closesInMs: 0,
+      };
+    }
+    return {
+      status: 'OPEN',
+      label: 'Submission Open',
+      opensInMs: 0,
+      closesInMs: Math.max(0, endTime - now),
+    };
+  };
+
+  const round1Status = calculateWindowStatus(
+    schedule.round1StartDate,
+    schedule.round1EndDate || schedule.round1Date
+  );
+  const round2Status = calculateWindowStatus(
+    schedule.round2StartDate,
+    schedule.round2EndDate || schedule.round2Date
+  );
+
+  return sendSuccess(res, 'Event schedule retrieved successfully.', {
+    eventSchedule: schedule,
+    round1Status,
+    round2Status,
+    importantDates: settings.importantDates || [],
+  });
+});
+
+/**
+ * @desc    Update admin-controlled event schedule (Asia/Kolkata timezone enforced)
+ * @route   PUT /api/settings/schedule
+ * @access  Auth (Admin)
+ */
+const updateEventSchedule = asyncHandler(async (req, res) => {
+  const {
+    round1StartDate,
+    round1EndDate,
+    round1Date,
+    round2StartDate,
+    round2EndDate,
+    round2Date,
+    round3Day1Date,
+    round3Day2Date,
+    round3ReportingTime,
+    round1Description,
+    round2Description,
+    round3Description,
+    round3ReportingInfo,
+  } = req.body;
+
+  let settings = await HackathonSettings.findOne({ key: 'default' });
+  if (!settings) {
+    settings = await HackathonSettings.create({ key: 'default' });
+  }
+
+  if (!settings.eventSchedule) {
+    settings.eventSchedule = {};
+  }
+
+  const parseKolkataDate = (val, fieldName) => {
+    if (!val) return undefined;
+    const parsed = new Date(val);
+    if (isNaN(parsed.getTime())) {
+      const err = new Error(`Invalid date format for ${fieldName}.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    return parsed;
+  };
+
+  // 1. Parse and apply Round 1 fields
+  if (round1StartDate !== undefined) settings.eventSchedule.round1StartDate = parseKolkataDate(round1StartDate, 'Round 1 Start Date & Time');
+  if (round1EndDate !== undefined) {
+    settings.eventSchedule.round1EndDate = parseKolkataDate(round1EndDate, 'Round 1 End Date & Time');
+    settings.eventSchedule.round1Date = settings.eventSchedule.round1EndDate; // Alias mirror
+  } else if (round1Date !== undefined) {
+    settings.eventSchedule.round1Date = parseKolkataDate(round1Date, 'Round 1 Date');
+    settings.eventSchedule.round1EndDate = settings.eventSchedule.round1Date;
+  }
+
+  // 2. Parse and apply Round 2 fields
+  if (round2StartDate !== undefined) settings.eventSchedule.round2StartDate = parseKolkataDate(round2StartDate, 'Round 2 Start Date & Time');
+  if (round2EndDate !== undefined) {
+    settings.eventSchedule.round2EndDate = parseKolkataDate(round2EndDate, 'Round 2 End Date & Time');
+    settings.eventSchedule.round2Date = settings.eventSchedule.round2EndDate; // Alias mirror
+  } else if (round2Date !== undefined) {
+    settings.eventSchedule.round2Date = parseKolkataDate(round2Date, 'Round 2 Date');
+    settings.eventSchedule.round2EndDate = settings.eventSchedule.round2Date;
+  }
+
+  // 3. Parse and apply Round 3 fields
+  if (round3Day1Date !== undefined) settings.eventSchedule.round3Day1Date = parseKolkataDate(round3Day1Date, 'Round 3 Day 1 Date');
+  if (round3Day2Date !== undefined) settings.eventSchedule.round3Day2Date = parseKolkataDate(round3Day2Date, 'Round 3 Day 2 Date');
+  if (round3ReportingTime !== undefined) settings.eventSchedule.round3ReportingTime = String(round3ReportingTime).trim();
+
+  // 4. Descriptions & notes
+  if (round1Description !== undefined) settings.eventSchedule.round1Description = String(round1Description).trim();
+  if (round2Description !== undefined) settings.eventSchedule.round2Description = String(round2Description).trim();
+  if (round3Description !== undefined) settings.eventSchedule.round3Description = String(round3Description).trim();
+  if (round3ReportingInfo !== undefined) settings.eventSchedule.round3ReportingInfo = String(round3ReportingInfo).trim();
+
+  // 5. Validation: End Date must be later than Start Date
+  const r1Start = settings.eventSchedule.round1StartDate;
+  const r1End = settings.eventSchedule.round1EndDate || settings.eventSchedule.round1Date;
+  if (r1Start && r1End && new Date(r1End).getTime() <= new Date(r1Start).getTime()) {
+    return sendError(res, 'Round 1 Submission End Date & Time must be later than Start Date & Time.', null, 400);
+  }
+
+  const r2Start = settings.eventSchedule.round2StartDate;
+  const r2End = settings.eventSchedule.round2EndDate || settings.eventSchedule.round2Date;
+  if (r2Start && r2End && new Date(r2End).getTime() <= new Date(r2Start).getTime()) {
+    return sendError(res, 'Round 2 Submission End Date & Time must be later than Start Date & Time.', null, 400);
+  }
+
+  const r3Day1 = settings.eventSchedule.round3Day1Date;
+  const r3Day2 = settings.eventSchedule.round3Day2Date;
+  if (r3Day1 && r3Day2 && new Date(r3Day2).getTime() < new Date(r3Day1).getTime()) {
+    return sendError(res, 'Round 3 Day 2 Event Date must be on or after Day 1 Event Date.', null, 400);
+  }
+
+  // Keep importantDates synchronized across the application
+  settings.importantDates = [
+    { label: 'Round 1: Abstract Submission', date: r1End || r1Start },
+    { label: 'Round 2: Prototype Review', date: r2End || r2Start },
+    { label: 'Round 3: Grand Finale (Day 1)', date: settings.eventSchedule.round3Day1Date },
+    { label: 'Round 3: Grand Finale (Day 2)', date: settings.eventSchedule.round3Day2Date },
+  ];
+
+  // Also sync round deadlines and round3Venue date & reporting time
+  if (r1End) settings.round1Deadline = r1End;
+  if (r2End) settings.round2Deadline = r2End;
+  if (settings.eventSchedule.round3Day1Date) {
+    if (!settings.round3Venue) settings.round3Venue = {};
+    settings.round3Venue.date = settings.eventSchedule.round3Day1Date;
+    if (settings.eventSchedule.round3ReportingTime) {
+      settings.round3Venue.reportingTime = settings.eventSchedule.round3ReportingTime;
+    }
+    if (settings.eventSchedule.round3ReportingInfo) {
+      settings.round3Venue.instructions = settings.eventSchedule.round3ReportingInfo;
+    }
+  }
+
+  await settings.save();
+
+  return sendSuccess(res, 'Event schedule updated successfully.', {
+    eventSchedule: settings.eventSchedule,
+    importantDates: settings.importantDates,
+  });
+});
+
 module.exports = {
   getPublicSettings,
   getAdminSettings,
@@ -737,6 +1092,9 @@ module.exports = {
   updateFaqs,
   uploadPaymentQr,
   streamPaymentQr,
+  updatePaymentConfig,
+  getEventSchedule,
+  updateEventSchedule,
   updateRound3Venue,
   getRound3Venue,
   updateRound2Fee,

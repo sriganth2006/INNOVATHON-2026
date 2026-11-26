@@ -1,0 +1,15 @@
+{
+  "name": "innovathon-2026",
+  "version": "1.0.0",
+  "description": "INNOVATHON 2026 - Hackathon Management Platform Root Workspace",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix backend run dev",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "start": "npm --prefix backend start",
+    "build": "npm --prefix frontend run build",
+    "test": "node backend/tests/phase10_security_verification_test.js",
+    "seed": "npm --prefix backend run seed"
+  }
+}

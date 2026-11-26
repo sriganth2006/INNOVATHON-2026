@@ -57,6 +57,12 @@ const mentorSchema = new mongoose.Schema(
       trim: true,
     },
 
+    /** College name */
+    college: {
+      type: String,
+      trim: true,
+    },
+
     /**
      * Bcrypt-hashed password.
      * select:false keeps it out of normal queries.

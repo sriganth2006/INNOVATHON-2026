@@ -1,16 +1,17 @@
 /**
  * ForgotPasswordPage.jsx — 2-step password reset with 6-digit OTP verification.
+ * Theme: Taste 2.5 Dark Tech System (Midnight Navy & Electric Cyan, zero pure-white).
  */
 
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { authService } from '../../services/authService';
-import { Mail, Lock, ShieldCheck, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Mail, Lock, ShieldCheck, ArrowRight, ArrowLeft, Layers } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState(1); // 1: Enter email, 2: Enter OTP & New Password
+  const [step, setStep] = useState(1);
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -48,43 +49,44 @@ export default function ForgotPasswordPage() {
       });
 
       if (res.success) {
-        toast.success(res.message || 'Password reset successful! Please log in.');
+        toast.success('Password successfully reset! You can now log in.');
         navigate('/login');
-      } else {
-        toast.error(res.message || 'Reset failed');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || 'Invalid or expired code');
+      toast.error(err.response?.data?.message || err.message || 'Password reset failed');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#0A0F1D] text-slate-100 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      <div className="absolute inset-0 bg-tech-dots opacity-30 pointer-events-none -z-10" />
+
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link to="/" className="inline-block">
-          <span className="text-3xl font-extrabold tracking-tight text-white">
-            INNOVATHON <span className="text-indigo-500">2026</span>
+        <Link to="/" className="inline-flex items-center gap-2.5 mb-2 group">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-cyan-500/20 group-hover:scale-105 transition">
+            <Layers className="w-5 h-5" />
+          </div>
+          <span className="text-3xl font-black tracking-tight text-white">
+            INNOVATHON <span className="text-cyan-400">2026</span>
           </span>
         </Link>
-        <h2 className="mt-4 text-xl font-bold tracking-tight text-slate-200">
-          Reset your password
+        <h2 className="mt-4 text-xl font-bold tracking-tight text-white">
+          Reset Account Password
         </h2>
         <p className="mt-1 text-sm text-slate-400">
-          {step === 1
-            ? "Enter your email address and we'll send a 6-digit reset code"
-            : `Enter the 6-digit code sent to ${email} and choose a new password`}
+          {step === 1 ? 'Enter registered email to receive OTP' : 'Enter 6-digit code and choose new password'}
         </p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-slate-900 py-8 px-6 shadow-2xl rounded-2xl border border-slate-800 sm:px-10">
+        <div className="bg-[#151E34] py-8 px-6 shadow-2xl border border-slate-800 rounded-3xl sm:px-10">
           {step === 1 ? (
-            <form onSubmit={handleRequestOtp} className="space-y-4">
+            <form onSubmit={handleRequestOtp} className="space-y-5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                  Registered Email Address
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Email Address
                 </label>
                 <div className="relative">
                   <Mail className="w-5 h-5 absolute left-3 top-2.5 text-slate-500" />
@@ -93,52 +95,49 @@ export default function ForgotPasswordPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="student@college.edu"
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                    placeholder="Enter your registered email"
+                    className="w-full bg-[#0A0F1D] border border-slate-700 rounded-xl pl-10 pr-3 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 focus:border-cyan-400 text-sm transition"
                   />
                 </div>
               </div>
 
-              <div className="pt-2 space-y-3">
+              <div className="pt-2">
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition disabled:opacity-50"
+                  className="w-full flex justify-center items-center py-2.5 px-4 rounded-xl shadow-lg shadow-cyan-500/20 text-sm font-bold text-white bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 transition disabled:opacity-50"
                 >
-                  {loading ? 'Sending code...' : 'Send Reset Code'}
+                  {loading ? 'Sending Code...' : 'Send Verification OTP'}
                   {!loading && <ArrowRight className="w-4 h-4 ml-2" />}
                 </button>
+              </div>
 
-                <Link
-                  to="/login"
-                  className="w-full flex justify-center items-center py-2 text-xs font-medium text-slate-400 hover:text-slate-200 transition"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5 mr-1" /> Back to Login
+              <div className="text-center pt-2">
+                <Link to="/login" className="inline-flex items-center text-xs text-slate-400 hover:text-cyan-400 transition">
+                  <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+                  <span>Back to Sign In</span>
                 </Link>
               </div>
             </form>
           ) : (
             <form onSubmit={handleResetPassword} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                   6-Digit OTP Code
                 </label>
-                <div className="relative">
-                  <ShieldCheck className="w-5 h-5 absolute left-3 top-2.5 text-slate-500" />
-                  <input
-                    type="text"
-                    maxLength={6}
-                    required
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))}
-                    placeholder="123456"
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-white font-mono tracking-widest placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
-                  />
-                </div>
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  placeholder="123456"
+                  className="w-full bg-[#0A0F1D] border border-slate-700 rounded-xl px-4 py-2.5 text-center text-lg tracking-widest font-mono text-cyan-400 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 focus:border-cyan-400 transition"
+                />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                   New Password
                 </label>
                 <div className="relative">
@@ -146,48 +145,49 @@ export default function ForgotPasswordPage() {
                   <input
                     type="password"
                     required
-                    minLength={6}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                    className="w-full bg-[#0A0F1D] border border-slate-700 rounded-xl pl-10 pr-3 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 focus:border-cyan-400 text-sm transition"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                  Confirm New Password
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Confirm Password
                 </label>
                 <div className="relative">
                   <Lock className="w-5 h-5 absolute left-3 top-2.5 text-slate-500" />
                   <input
                     type="password"
                     required
-                    minLength={6}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-10 pr-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                    className="w-full bg-[#0A0F1D] border border-slate-700 rounded-xl pl-10 pr-3 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 focus:border-cyan-400 text-sm transition"
                   />
                 </div>
               </div>
 
-              <div className="pt-2 space-y-2">
+              <div className="pt-2">
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition disabled:opacity-50"
+                  className="w-full flex justify-center items-center py-2.5 px-4 rounded-xl shadow-lg shadow-cyan-500/20 text-sm font-bold text-white bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 transition disabled:opacity-50"
                 >
-                  {loading ? 'Updating Password...' : 'Save New Password & Sign In'}
+                  {loading ? 'Updating Password...' : 'Save New Password'}
                 </button>
+              </div>
 
+              <div className="text-center pt-2">
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="w-full py-2 text-xs font-medium text-slate-400 hover:text-slate-200 transition"
+                  className="inline-flex items-center text-xs text-slate-400 hover:text-cyan-400 transition"
                 >
-                  ← Request a new code
+                  <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+                  <span>Request a different code</span>
                 </button>
               </div>
             </form>

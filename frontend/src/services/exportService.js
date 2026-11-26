@@ -38,7 +38,7 @@ function extractFilename(dispositionHeader, fallback) {
 /**
  * Downloads an administrative resource export (CSV or PDF).
  * 
- * @param {string} resource - 'students' | 'mentors' | 'teams' | 'round1-submissions' | 'round2-submissions' | 'payments' | 'results'
+ * @param {string} resource - 'students' | 'teams' | 'round1-submissions' | 'round2-submissions' | 'payments' | 'results'
  * @param {Object} [params] - Query parameters (format: 'csv'|'pdf', all: true, search, status, etc.)
  */
 export async function downloadResourceExport(resource, params = {}) {

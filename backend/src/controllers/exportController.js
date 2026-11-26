@@ -202,8 +202,20 @@ async function exportResource(req, res, next) {
               Array.isArray(d.members) ? d.members.map((m) => m.fullName).join('; ') : '',
           },
           {
-            label: 'Assigned Mentor',
-            value: (d) => (d.assignedMentor ? d.assignedMentor.fullName : 'None'),
+            label: 'Mentor Name',
+            value: (d) => d.mentorName || 'None',
+          },
+          {
+            label: 'Mentor Phone',
+            value: (d) => d.mentorPhone || 'None',
+          },
+          {
+            label: 'Mentor Email',
+            value: (d) => d.mentorEmail || 'None',
+          },
+          {
+            label: 'Mentor Department',
+            value: (d) => d.mentorDepartment || 'None',
           },
           {
             label: 'Created At',
@@ -212,13 +224,14 @@ async function exportResource(req, res, next) {
         ];
 
         pdfColumns = [
-          { label: 'Team ID', width: 80, value: (d) => d.teamId },
-          { label: 'Team Name', width: 140, value: (d) => d.teamName },
-          { label: 'Domain', width: 120, value: (d) => d.domain || '-' },
-          { label: 'Leader', width: 130, value: (d) => (d.leader ? `${d.leader.fullName} (${d.leader.college || '-'})` : '-') },
-          { label: 'Members', width: 60, align: 'center', value: (d) => (Array.isArray(d.members) ? d.members.length : 0) },
-          { label: 'R1 Status', width: 80, value: (d) => d.round1Status || '-' },
-          { label: 'R2 Status', width: 80, value: (d) => d.round2Status || '-' },
+          { label: 'Team ID', width: 75, value: (d) => d.teamId },
+          { label: 'Team Name', width: 120, value: (d) => d.teamName },
+          { label: 'Domain', width: 100, value: (d) => d.domain || '-' },
+          { label: 'Leader', width: 110, value: (d) => (d.leader ? `${d.leader.fullName} (${d.leader.college || '-'})` : '-') },
+          { label: 'Mentor', width: 110, value: (d) => (d.mentorName ? `${d.mentorName} (${d.mentorDepartment || '-'})` : '-') },
+          { label: 'Members', width: 50, align: 'center', value: (d) => (Array.isArray(d.members) ? d.members.length : 0) },
+          { label: 'R1 Status', width: 70, value: (d) => d.round1Status || '-' },
+          { label: 'R2 Status', width: 70, value: (d) => d.round2Status || '-' },
         ];
         break;
       }

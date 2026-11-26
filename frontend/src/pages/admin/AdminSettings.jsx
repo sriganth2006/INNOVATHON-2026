@@ -36,6 +36,22 @@ import {
 import settingsService from '../../services/settingsService';
 import { downloadSummaryReport } from '../../services/exportService';
 
+const toDatetimeLocal = (dVal, fallback = '') => {
+  if (!dVal) return fallback;
+  const dt = new Date(dVal);
+  if (isNaN(dt.getTime())) return fallback;
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+};
+
+const toDateInput = (dVal, fallback = '') => {
+  if (!dVal) return fallback;
+  const dt = new Date(dVal);
+  if (isNaN(dt.getTime())) return fallback;
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+};
+
 export default function AdminSettings() {
   const [activeTab, setActiveTab] = useState('pdf_reports');
   const [loading, setLoading] = useState(true);
@@ -71,6 +87,22 @@ export default function AdminSettings() {
     collaborationSummary: '',
   });
   const [savingIdentity, setSavingIdentity] = useState(false);
+
+  // ── Event Schedule State (Single Source of Truth) ───────────────────────────
+  const [scheduleForm, setScheduleForm] = useState({
+    round1StartDate: '2026-12-01T09:00',
+    round1EndDate: '2026-12-09T18:00',
+    round1Description: 'Online Abstract & Concept Paper Submission',
+    round2StartDate: '2026-12-10T09:00',
+    round2EndDate: '2026-12-16T18:00',
+    round2Description: 'Online Prototype & Architecture Review (Shortlisted Teams)',
+    round3Day1Date: '2026-12-21',
+    round3Day2Date: '2026-12-22',
+    round3ReportingTime: '08:30 AM IST',
+    round3Description: '24-Hour On-Campus Grand Finale Hackathon',
+    round3ReportingInfo: 'Reporting Time: 08:30 AM IST. Sri Ramakrishna Institute of Technology, Coimbatore.',
+  });
+  const [savingSchedule, setSavingSchedule] = useState(false);
 
   // ── Phase 9 Countdown State ────────────────────────────────────────────────
   const [countdownForm, setCountdownForm] = useState({
@@ -159,18 +191,29 @@ export default function AdminSettings() {
           }
         );
 
-        // Populate Phase 9 Countdown
+        // Populate Event Schedule
+        const es = d.eventSchedule || {};
+        setScheduleForm({
+          round1StartDate: toDatetimeLocal(es.round1StartDate, '2026-12-01T09:00'),
+          round1EndDate: toDatetimeLocal(es.round1EndDate || es.round1Date, '2026-12-09T18:00'),
+          round1Description: es.round1Description || 'Online Abstract & Concept Paper Submission',
+          round2StartDate: toDatetimeLocal(es.round2StartDate, '2026-12-10T09:00'),
+          round2EndDate: toDatetimeLocal(es.round2EndDate || es.round2Date, '2026-12-16T18:00'),
+          round2Description: es.round2Description || 'Online Prototype & Architecture Review (Shortlisted Teams)',
+          round3Day1Date: toDateInput(es.round3Day1Date, '2026-12-21'),
+          round3Day2Date: toDateInput(es.round3Day2Date, '2026-12-22'),
+          round3ReportingTime: es.round3ReportingTime || '08:30 AM IST',
+          round3Description: es.round3Description || '24-Hour On-Campus Grand Finale Hackathon',
+          round3ReportingInfo:
+            es.round3ReportingInfo ||
+            'Reporting Time: 08:30 AM IST. Sri Ramakrishna Institute of Technology, Coimbatore.',
+        });
+
+        // Populate Phase 9 Countdown (Using toDatetimeLocal to preserve local time without UTC distortion)
         const cd = d.countdownTarget || {};
-        let formattedDate = '';
-        if (cd.targetDate) {
-          const dt = new Date(cd.targetDate);
-          if (!isNaN(dt.getTime())) {
-            formattedDate = dt.toISOString().slice(0, 16);
-          }
-        }
         setCountdownForm({
           title: cd.title || 'Hackathon Grand Launch',
-          targetDate: formattedDate,
+          targetDate: toDatetimeLocal(cd.targetDate, ''),
           isEnabled: cd.isEnabled !== false,
           fallbackMessage: cd.fallbackMessage || 'Registrations Open',
         });
@@ -340,6 +383,51 @@ export default function AdminSettings() {
 
   const handleRemoveObjective = (index) => {
     setObjectives(objectives.filter((_, i) => i !== index));
+  };
+
+  // ── Event Schedule Handlers (Single Source of Truth) ────────────────────────
+  const handleSaveSchedule = async () => {
+    // Validate Round 1 End > Start
+    if (scheduleForm.round1StartDate && scheduleForm.round1EndDate) {
+      if (new Date(scheduleForm.round1EndDate).getTime() <= new Date(scheduleForm.round1StartDate).getTime()) {
+        toast.error('Round 1 Submission End Date & Time must be later than Start Date & Time.');
+        return;
+      }
+    }
+
+    // Validate Round 2 End > Start
+    if (scheduleForm.round2StartDate && scheduleForm.round2EndDate) {
+      if (new Date(scheduleForm.round2EndDate).getTime() <= new Date(scheduleForm.round2StartDate).getTime()) {
+        toast.error('Round 2 Submission End Date & Time must be later than Start Date & Time.');
+        return;
+      }
+    }
+
+    // Validate Round 3 Day 2 >= Day 1
+    if (scheduleForm.round3Day1Date && scheduleForm.round3Day2Date) {
+      if (new Date(scheduleForm.round3Day2Date).getTime() < new Date(scheduleForm.round3Day1Date).getTime()) {
+        toast.error('Round 3 Day 2 Event Date must be on or after Day 1 Event Date.');
+        return;
+      }
+    }
+
+    setSavingSchedule(true);
+    try {
+      const res = await settingsService.updateEventSchedule({
+        ...scheduleForm,
+        // Mirror aliases for backward-compatibility
+        round1Date: scheduleForm.round1EndDate,
+        round2Date: scheduleForm.round2EndDate,
+      });
+      if (res.success) {
+        toast.success(res.message || 'Event schedule updated successfully!');
+        fetchSettings();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update event schedule');
+    } finally {
+      setSavingSchedule(false);
+    }
   };
 
   // ── Phase 9 Handlers: Countdown Timer ──────────────────────────────────────
@@ -520,7 +608,7 @@ export default function AdminSettings() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-16">
       {/* ── Page Header ──────────────────────────────────────────────────────── */}
-      <div>
+      <div className="bg-[#151E34] border border-slate-800 p-6 rounded-2xl shadow-sm">
         <h1 className="text-2xl font-bold text-white tracking-tight">Hackathon Settings &amp; Content</h1>
         <p className="text-sm text-slate-400 mt-1">
           Configure public portal content, guidelines booklet, countdown timer, FAQs, and executive PDF reports.
@@ -533,8 +621,8 @@ export default function AdminSettings() {
           onClick={() => setActiveTab('pdf_reports')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
             activeTab === 'pdf_reports'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+              ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-sm'
+              : 'bg-[#151E34] border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
           }`}
         >
           <FileText className="w-4 h-4" />
@@ -545,8 +633,8 @@ export default function AdminSettings() {
           onClick={() => setActiveTab('rules_instructions')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
             activeTab === 'rules_instructions'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+              ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-sm'
+              : 'bg-[#151E34] border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
           }`}
         >
           <DollarSign className="w-4 h-4" />
@@ -557,8 +645,8 @@ export default function AdminSettings() {
           onClick={() => setActiveTab('identity_about')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
             activeTab === 'identity_about'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+              ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-sm'
+              : 'bg-[#151E34] border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
           }`}
         >
           <Target className="w-4 h-4" />
@@ -569,8 +657,8 @@ export default function AdminSettings() {
           onClick={() => setActiveTab('countdown_schedule')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
             activeTab === 'countdown_schedule'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+              ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-sm'
+              : 'bg-[#151E34] border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
           }`}
         >
           <Clock className="w-4 h-4" />
@@ -581,8 +669,8 @@ export default function AdminSettings() {
           onClick={() => setActiveTab('guidelines_faqs')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
             activeTab === 'guidelines_faqs'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+              ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-sm'
+              : 'bg-[#151E34] border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
           }`}
         >
           <HelpCircle className="w-4 h-4" />
@@ -593,8 +681,8 @@ export default function AdminSettings() {
           onClick={() => setActiveTab('domains_contact')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
             activeTab === 'domains_contact'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'bg-slate-800/80 text-slate-400 hover:text-white'
+              ? 'bg-gradient-to-r from-sky-500 to-cyan-500 text-white shadow-sm'
+              : 'bg-[#151E34] border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
           }`}
         >
           <Phone className="w-4 h-4" />
@@ -1122,88 +1210,570 @@ export default function AdminSettings() {
         </div>
       )}
 
-      {/* ── TAB 4: Countdown & Schedule (Phase 9 Independent) ────────────────── */}
+      {/* ── TAB 4: Event Schedule & Countdown ───────────────────────────────── */}
       {activeTab === 'countdown_schedule' && (
-        <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 sm:p-8 shadow-sm space-y-6 max-w-2xl">
-          <div>
-            <div className="flex items-center gap-2">
-              <Clock className="w-5 h-5 text-indigo-400" />
-              <h2 className="text-lg font-bold text-white">Independent Countdown Timer</h2>
-            </div>
-            <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-              Configure the public homepage countdown timer. This timer is strictly independent of round submission cutoff dates (<code>round1Deadline</code>) and payment cutoff gates. Modifying it does not affect round submission permissions.
-            </p>
-          </div>
-
-          <div className="space-y-4 pt-2">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Timer Title Label
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Round 1 Submission Deadline or Grand Hackathon Launch"
-                value={countdownForm.title}
-                onChange={(e) => setCountdownForm({ ...countdownForm, title: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
-              />
+        <div className="space-y-8">
+          {/* Section 1: Event Schedule Management (Single Source of Truth) */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-indigo-400" />
+                  <h2 className="text-lg font-bold text-white">Event Schedule Management</h2>
+                </div>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Single source of truth for hackathon milestones. All student timelines, countdowns, submission gates, and venue schedules update automatically when modified here. (Enforced in Asia/Kolkata).
+                </p>
+              </div>
+              <button
+                onClick={handleSaveSchedule}
+                disabled={savingSchedule}
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer self-start sm:self-auto shrink-0"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingSchedule ? 'Saving...' : 'Save Event Schedule'}</span>
+              </button>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Target Deadline (Date &amp; Time)
-              </label>
-              <input
-                type="datetime-local"
-                value={countdownForm.targetDate}
-                onChange={(e) => setCountdownForm({ ...countdownForm, targetDate: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
-              />
-              <span className="text-[11px] text-slate-500 mt-1 block">
-                Leave empty or unset to display the fallback message.
+            {/* Event Dates & Windows Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Event 1: Round 1 Submission Window */}
+              <div className="bg-slate-800/40 border border-slate-700/60 rounded-xl p-5 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-700/60">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
+                    <span className="text-xs font-bold text-white uppercase tracking-wider">Round 1 Submission Window</span>
+                  </div>
+                  {(() => {
+                    const now = Date.now();
+                    const start = scheduleForm.round1StartDate ? new Date(scheduleForm.round1StartDate).getTime() : 0;
+                    const end = scheduleForm.round1EndDate ? new Date(scheduleForm.round1EndDate).getTime() : 0;
+                    if (now < start) {
+                      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">Not Started</span>;
+                    }
+                    if (now > end) {
+                      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">Closed</span>;
+                    }
+                    return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Open Now</span>;
+                  })()}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Submission Start Date &amp; Time <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      type="datetime-local"
+                      style={{ colorScheme: 'dark' }}
+                      required
+                      value={scheduleForm.round1StartDate}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, round1StartDate: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Submission End Date &amp; Time <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      type="datetime-local"
+                      style={{ colorScheme: 'dark' }}
+                      required
+                      value={scheduleForm.round1EndDate}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, round1EndDate: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-400 mb-1">Round 1 Description</label>
+                  <input
+                    type="text"
+                    value={scheduleForm.round1Description}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, round1Description: e.target.value })}
+                    className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              {/* Event 2: Round 2 Submission Window */}
+              <div className="bg-slate-800/40 border border-slate-700/60 rounded-xl p-5 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-700/60">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-blue-400"></span>
+                    <span className="text-xs font-bold text-white uppercase tracking-wider">Round 2 Submission Window</span>
+                  </div>
+                  {(() => {
+                    const now = Date.now();
+                    const start = scheduleForm.round2StartDate ? new Date(scheduleForm.round2StartDate).getTime() : 0;
+                    const end = scheduleForm.round2EndDate ? new Date(scheduleForm.round2EndDate).getTime() : 0;
+                    if (now < start) {
+                      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">Not Started</span>;
+                    }
+                    if (now > end) {
+                      return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">Closed</span>;
+                    }
+                    return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Open Now</span>;
+                  })()}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Submission Start Date &amp; Time <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      type="datetime-local"
+                      style={{ colorScheme: 'dark' }}
+                      required
+                      value={scheduleForm.round2StartDate}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, round2StartDate: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Submission End Date &amp; Time <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      type="datetime-local"
+                      style={{ colorScheme: 'dark' }}
+                      required
+                      value={scheduleForm.round2EndDate}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, round2EndDate: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-400 mb-1">Round 2 Description</label>
+                  <input
+                    type="text"
+                    value={scheduleForm.round2Description}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, round2Description: e.target.value })}
+                    className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              {/* Event 3: Round 3 Day 1 & Day 2 (Full Width) */}
+              <div className="md:col-span-2 bg-slate-800/40 border border-slate-700/60 rounded-xl p-5 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-700/60">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
+                    <span className="text-xs font-bold text-white uppercase tracking-wider">Round 3 Grand Finale &amp; Reporting Logistics</span>
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20">
+                    On-Site Hackathon
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Day 1 Event Date <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={scheduleForm.round3Day1Date}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, round3Day1Date: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Day 2 Event Date <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={scheduleForm.round3Day2Date}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, round3Day2Date: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                      Reporting Time <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. 08:30 AM IST"
+                      value={scheduleForm.round3ReportingTime}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, round3ReportingTime: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">Grand Finale Description</label>
+                    <input
+                      type="text"
+                      value={scheduleForm.round3Description}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, round3Description: e.target.value })}
+                      className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">Reporting &amp; Logistics Notes</label>
+                    <input
+                      type="text"
+                      value={scheduleForm.round3ReportingInfo}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, round3ReportingInfo: e.target.value })}
+                      className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Live Schedule Preview Bar */}
+            <div className="bg-slate-800/30 border border-slate-800 rounded-xl p-4">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
+                Live Participant Schedule Summary:
               </span>
-            </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400 text-[10px] font-bold uppercase">Round 1 Window</span>
+                    {(() => {
+                      const now = Date.now();
+                      const start = scheduleForm.round1StartDate ? new Date(scheduleForm.round1StartDate).getTime() : 0;
+                      const end = scheduleForm.round1EndDate ? new Date(scheduleForm.round1EndDate).getTime() : 0;
+                      return now < start ? (
+                        <span className="text-amber-400 font-bold text-[10px]">Not Started</span>
+                      ) : now > end ? (
+                        <span className="text-rose-400 font-bold text-[10px]">Closed</span>
+                      ) : (
+                        <span className="text-emerald-400 font-bold text-[10px]">Open</span>
+                      );
+                    })()}
+                  </div>
+                  <div className="text-white font-mono text-[11px]">
+                    {scheduleForm.round1StartDate ? new Date(scheduleForm.round1StartDate).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
+                    {' → '}
+                    {scheduleForm.round1EndDate ? new Date(scheduleForm.round1EndDate).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
+                  </div>
+                </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Fallback Status Text (When Elapsed or Disabled)
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Submissions in Progress or Registrations Open"
-                value={countdownForm.fallbackMessage}
-                onChange={(e) =>
-                  setCountdownForm({ ...countdownForm, fallbackMessage: e.target.value })
-                }
-                className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
+                <div className="p-3 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400 text-[10px] font-bold uppercase">Round 2 Window</span>
+                    {(() => {
+                      const now = Date.now();
+                      const start = scheduleForm.round2StartDate ? new Date(scheduleForm.round2StartDate).getTime() : 0;
+                      const end = scheduleForm.round2EndDate ? new Date(scheduleForm.round2EndDate).getTime() : 0;
+                      return now < start ? (
+                        <span className="text-amber-400 font-bold text-[10px]">Not Started</span>
+                      ) : now > end ? (
+                        <span className="text-rose-400 font-bold text-[10px]">Closed</span>
+                      ) : (
+                        <span className="text-emerald-400 font-bold text-[10px]">Open</span>
+                      );
+                    })()}
+                  </div>
+                  <div className="text-white font-mono text-[11px]">
+                    {scheduleForm.round2StartDate ? new Date(scheduleForm.round2StartDate).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
+                    {' → '}
+                    {scheduleForm.round2EndDate ? new Date(scheduleForm.round2EndDate).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
+                  </div>
+                </div>
 
-            <div className="flex items-center gap-3 pt-2">
-              <input
-                type="checkbox"
-                id="timer-enable"
-                checked={countdownForm.isEnabled}
-                onChange={(e) =>
-                  setCountdownForm({ ...countdownForm, isEnabled: e.target.checked })
-                }
-                className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 bg-slate-800 border-slate-700"
-              />
-              <label htmlFor="timer-enable" className="text-xs text-slate-300 font-medium cursor-pointer">
-                Display countdown timer badge on public homepage
-              </label>
+                <div className="p-3 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400 text-[10px] font-bold uppercase">Round 3 Finale</span>
+                    <span className="text-purple-400 font-bold text-[10px]">{scheduleForm.round3ReportingTime || '08:30 AM'}</span>
+                  </div>
+                  <div className="text-white font-mono text-[11px]">
+                    {scheduleForm.round3Day1Date ? new Date(scheduleForm.round3Day1Date).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }) : '—'}
+                    {' – '}
+                    {scheduleForm.round3Day2Date ? new Date(scheduleForm.round3Day2Date).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-800 flex justify-end">
-            <button
-              onClick={handleSaveCountdown}
-              disabled={savingCountdown}
-              className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
-            >
-              <Save className="w-4 h-4" />
-              <span>{savingCountdown ? 'Saving...' : 'Save Countdown Settings'}</span>
-            </button>
+          {/* Section 2: Independent Countdown Timer */}
+          <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-6 sm:p-8 shadow-sm space-y-6 max-w-2xl">
+            <div>
+              <div className="flex items-center gap-2">
+                <Clock className="w-5 h-5 text-indigo-400" />
+                <h2 className="text-lg font-bold text-white">Independent Countdown Timer</h2>
+              </div>
+              <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                Configure the public homepage countdown timer badge.
+              </p>
+            </div>
+
+            <div className="space-y-4 pt-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Timer Title Label
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Round 1 Submission Deadline or Grand Hackathon Launch"
+                  value={countdownForm.title}
+                  onChange={(e) => setCountdownForm({ ...countdownForm, title: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                  Target Deadline (Date &amp; Time)
+                </label>
+
+                {/* Date & Time Input Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Date Input */}
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                      Target Date
+                    </label>
+                    <input
+                      type="date"
+                      style={{ colorScheme: 'dark' }}
+                      value={countdownForm.targetDate ? countdownForm.targetDate.slice(0, 10) : ''}
+                      onChange={(e) => {
+                        const newDate = e.target.value;
+                        if (!newDate) {
+                          setCountdownForm({ ...countdownForm, targetDate: '' });
+                          return;
+                        }
+                        const currentTime = countdownForm.targetDate && countdownForm.targetDate.length >= 16 
+                          ? countdownForm.targetDate.slice(11, 16) 
+                          : '09:00';
+                        setCountdownForm({ ...countdownForm, targetDate: `${newDate}T${currentTime}` });
+                      }}
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+                    />
+                  </div>
+
+                  {/* Time Input */}
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                      Target Time (Click to edit or use buttons)
+                    </label>
+                    <input
+                      type="time"
+                      style={{ colorScheme: 'dark' }}
+                      value={countdownForm.targetDate && countdownForm.targetDate.length >= 16 ? countdownForm.targetDate.slice(11, 16) : ''}
+                      onChange={(e) => {
+                        const newTime = e.target.value;
+                        const currentDate = countdownForm.targetDate && countdownForm.targetDate.length >= 10
+                          ? countdownForm.targetDate.slice(0, 10)
+                          : new Date().toISOString().slice(0, 10);
+                        setCountdownForm({ ...countdownForm, targetDate: `${currentDate}T${newTime || '09:00'}` });
+                      }}
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500 font-mono"
+                    />
+                  </div>
+                </div>
+
+                {/* Quick Click Time Presets */}
+                <div>
+                  <span className="text-[10px] text-slate-400 block mb-1.5 font-medium">
+                    Quick Click Time Presets:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: '09:00 AM', time: '09:00' },
+                      { label: '10:00 AM', time: '10:00' },
+                      { label: '12:00 PM (Noon)', time: '12:00' },
+                      { label: '03:00 PM', time: '15:00' },
+                      { label: '06:00 PM', time: '18:00' },
+                      { label: '09:00 PM', time: '21:00' },
+                      { label: '11:59 PM (Midnight)', time: '23:59' },
+                    ].map((preset) => {
+                      const currentTime = countdownForm.targetDate && countdownForm.targetDate.length >= 16 
+                        ? countdownForm.targetDate.slice(11, 16) 
+                        : '';
+                      const isSelected = currentTime === preset.time;
+                      return (
+                        <button
+                          key={preset.time}
+                          type="button"
+                          onClick={() => {
+                            const currentDate = countdownForm.targetDate && countdownForm.targetDate.length >= 10
+                              ? countdownForm.targetDate.slice(0, 10)
+                              : new Date().toISOString().slice(0, 10);
+                            setCountdownForm({ ...countdownForm, targetDate: `${currentDate}T${preset.time}` });
+                          }}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition cursor-pointer border ${
+                            isSelected
+                              ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
+                              : 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 border-slate-700'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Interactive Hour & Minute Dropdowns */}
+                <div className="bg-slate-800/60 p-3 rounded-lg border border-slate-700/80 space-y-2">
+                  <span className="text-[10px] text-slate-400 block font-medium">
+                    Or select exact Hour &amp; Minute by clicking:
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[10px] text-slate-500 block mb-0.5">Hour</label>
+                      <select
+                        value={
+                          countdownForm.targetDate && countdownForm.targetDate.length >= 16
+                            ? countdownForm.targetDate.slice(11, 13)
+                            : '09'
+                        }
+                        onChange={(e) => {
+                          const newHour = e.target.value;
+                          const currentMinute = countdownForm.targetDate && countdownForm.targetDate.length >= 16
+                            ? countdownForm.targetDate.slice(14, 16)
+                            : '00';
+                          const currentDate = countdownForm.targetDate && countdownForm.targetDate.length >= 10
+                            ? countdownForm.targetDate.slice(0, 10)
+                            : new Date().toISOString().slice(0, 10);
+                          setCountdownForm({ ...countdownForm, targetDate: `${currentDate}T${newHour}:${currentMinute}` });
+                        }}
+                        className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
+                      >
+                        {Array.from({ length: 24 }).map((_, i) => {
+                          const hStr = String(i).padStart(2, '0');
+                          const h12 = i === 0 ? 12 : i > 12 ? i - 12 : i;
+                          const ampm = i < 12 ? 'AM' : 'PM';
+                          return (
+                            <option key={hStr} value={hStr}>
+                              {String(h12).padStart(2, '0')}:00 {ampm} ({hStr}:00)
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-[10px] text-slate-500 block mb-0.5">Minute</label>
+                      <select
+                        value={
+                          countdownForm.targetDate && countdownForm.targetDate.length >= 16
+                            ? countdownForm.targetDate.slice(14, 16)
+                            : '00'
+                        }
+                        onChange={(e) => {
+                          const newMinute = e.target.value;
+                          const currentHour = countdownForm.targetDate && countdownForm.targetDate.length >= 16
+                            ? countdownForm.targetDate.slice(11, 13)
+                            : '09';
+                          const currentDate = countdownForm.targetDate && countdownForm.targetDate.length >= 10
+                            ? countdownForm.targetDate.slice(0, 10)
+                            : new Date().toISOString().slice(0, 10);
+                          setCountdownForm({ ...countdownForm, targetDate: `${currentDate}T${currentHour}:${newMinute}` });
+                        }}
+                        className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
+                      >
+                        {[
+                          '00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', '59'
+                        ].map((m) => (
+                          <option key={m} value={m}>
+                            :{m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Selected Target Confirmation Preview */}
+                {countdownForm.targetDate ? (
+                  <div className="p-2.5 bg-indigo-950/40 border border-indigo-800/60 rounded-lg flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2 text-indigo-300">
+                      <Clock className="w-4 h-4 text-indigo-400 shrink-0" />
+                      <span>
+                        Selected Target: <strong className="text-white font-semibold">
+                          {new Date(countdownForm.targetDate).toLocaleDateString('en-IN', {
+                            weekday: 'short',
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </strong> at <strong className="text-white font-semibold">
+                          {new Date(countdownForm.targetDate).toLocaleTimeString('en-IN', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true,
+                          })}
+                        </strong>
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCountdownForm({ ...countdownForm, targetDate: '' })}
+                      className="text-[11px] text-rose-400 hover:text-rose-300 underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-slate-500 block">
+                    No target set. Fallback status message will be displayed on the homepage.
+                  </span>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Fallback Status Text (When Elapsed or Disabled)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Submissions in Progress or Registrations Open"
+                  value={countdownForm.fallbackMessage}
+                  onChange={(e) =>
+                    setCountdownForm({ ...countdownForm, fallbackMessage: e.target.value })
+                  }
+                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="flex items-center gap-3 pt-2">
+                <input
+                  type="checkbox"
+                  id="timer-enable"
+                  checked={countdownForm.isEnabled}
+                  onChange={(e) =>
+                    setCountdownForm({ ...countdownForm, isEnabled: e.target.checked })
+                  }
+                  className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 bg-slate-800 border-slate-700"
+                />
+                <label htmlFor="timer-enable" className="text-xs text-slate-300 font-medium cursor-pointer">
+                  Display countdown timer badge on public homepage
+                </label>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-800 flex justify-end">
+              <button
+                onClick={handleSaveCountdown}
+                disabled={savingCountdown}
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingCountdown ? 'Saving...' : 'Save Countdown Settings'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

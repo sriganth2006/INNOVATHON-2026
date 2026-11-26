@@ -12,7 +12,10 @@
 
 'use strict';
 
-require('dotenv').config();
+const path = require('path');
+const dotenv = require('dotenv');
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+dotenv.config();
 
 const { validateEnv } = require('../config/env');
 validateEnv();
@@ -78,16 +81,16 @@ async function seedHackathonSettings() {
           tagline: 'Innovate. Build. Transform.',
           organizer: 'Craffix Web Technologies',
           aboutText:
-            'INNOVATHON 2026 is an inter-college hackathon designed to identify and nurture budding innovators. ' +
+            'INNOVATHON 2026 is an innovation hackathon designed to identify and nurture budding innovators. ' +
             'Teams compete across multiple rounds, showcasing creativity, technical skill, and problem-solving ability.',
 
-          teamSize: { min: 4, max: 5 },
+          teamSize: { min: 3, max: 5 },
 
           domains: [
             {
-              name: 'AI and Intelligent Automation',
+              name: 'Agentic AI',
               description:
-                'Build intelligent systems, predictive models, and autonomous solutions that harness artificial intelligence, machine learning, and workflow automation.',
+                'Build intelligent systems, predictive models, autonomous agents, and multi-agent workflows that harness artificial intelligence, machine learning, and automation.',
               icon: '🤖',
               tracks: [
                 'AI-powered career readiness and skill-gap analysis',
@@ -168,7 +171,7 @@ async function seedHackathonSettings() {
           ],
 
           teamRules: [
-            'Each team must have a minimum of 4 and a maximum of 5 members, including the team leader.',
+            'Each team must have a minimum of 3 and a maximum of 5 members, including the team leader.',
             'All team members must be enrolled students at a recognized college or university.',
             'Each student can be part of only one team.',
             'The team leader is responsible for all submissions and communications.',
@@ -177,10 +180,9 @@ async function seedHackathonSettings() {
           ],
 
           prizes: [
-            { position: '1st Prize', reward: '₹50,000 + Trophy + Certificates' },
-            { position: '2nd Prize', reward: '₹30,000 + Trophy + Certificates' },
-            { position: '3rd Prize', reward: '₹20,000 + Trophy + Certificates' },
-            { position: 'Best Innovation Award', reward: '₹10,000 + Certificate' },
+            { position: '1st Prize', reward: '₹10,000 + Grand Trophy + Certificates' },
+            { position: '2nd Prize', reward: '₹5,000 + Trophy + Certificates' },
+            { position: '3rd Prize', reward: '₹3,000 + Trophy + Certificates' },
           ],
 
           contactInfo: {
@@ -292,7 +294,7 @@ async function seedHackathonSettings() {
           faqs: [
             {
               question: 'What is the team size requirement?',
-              answer: 'Each team must have a minimum of 4 and a maximum of 5 members, including the team leader.',
+              answer: 'Each team must have a minimum of 3 and a maximum of 5 members, including the team leader.',
               category: 'Registration',
               order: 0,
               isPublished: true,
@@ -306,7 +308,7 @@ async function seedHackathonSettings() {
             },
             {
               question: 'Can students from different branches or colleges form a team?',
-              answer: 'Yes! Cross-department and inter-college teams are encouraged as long as all participants are bona fide students.',
+              answer: 'Yes! Cross-department and collaborative teams are encouraged as long as all participants are bona fide students.',
               category: 'Eligibility',
               order: 2,
               isPublished: true,
@@ -426,7 +428,7 @@ async function seedHackathonSettings() {
         existing.faqs = [
           {
             question: 'What is the team size requirement?',
-            answer: 'Each team must have a minimum of 4 and a maximum of 5 members, including the team leader.',
+            answer: 'Each team must have a minimum of 3 and a maximum of 5 members, including the team leader.',
             category: 'Registration',
             order: 0,
             isPublished: true,
@@ -440,7 +442,7 @@ async function seedHackathonSettings() {
           },
           {
             question: 'Can students from different branches or colleges form a team?',
-            answer: 'Yes! Cross-department and inter-college teams are encouraged as long as all participants are bona fide students.',
+            answer: 'Yes! Cross-department and collaborative teams are encouraged as long as all participants are bona fide students.',
             category: 'Eligibility',
             order: 2,
             isPublished: true,

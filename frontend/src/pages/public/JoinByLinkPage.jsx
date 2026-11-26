@@ -176,10 +176,13 @@ export default function JoinByLinkPage() {
             </div>
 
             {/* Status Message / Actions */}
-            {team?.isLocked ? (
+            {team?.isLocked || team?.isMembershipLocked ? (
               <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center space-x-3 mb-4">
                 <Lock className="w-4 h-4 flex-shrink-0" />
-                <span>This team has submitted its Round 1 concept and is locked. New members cannot join.</span>
+                <span>
+                  {team?.membershipLockReason ||
+                    'Team membership is locked because Round 1 submissions have started.'}
+                </span>
               </div>
             ) : requestSent ? (
               <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs text-center space-y-3">

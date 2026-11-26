@@ -2,7 +2,7 @@
  * paymentService.js — Frontend API service for payments and round management.
  */
 
-import api from './api';
+import api, { getApiUrl } from './api';
 
 const paymentService = {
   // ── Student Payment Methods ───────────────────────────────────────────────
@@ -14,15 +14,20 @@ const paymentService = {
   },
 
   submitPaymentProof: async (formData) => {
-    const res = await api.post('/payments/submit', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await api.post('/payments/submit', formData);
     return res.data;
   },
 
   getPaymentScreenshotUrl: (paymentId) => {
     const token = localStorage.getItem('token');
-    return `/api/payments/${paymentId}/screenshot?token=${encodeURIComponent(token || '')}`;
+    return getApiUrl(`/payments/${paymentId}/screenshot?token=${encodeURIComponent(token || '')}`);
+  },
+
+  downloadPaymentScreenshot: async (paymentId) => {
+    const res = await api.get(`/payments/${paymentId}/screenshot`, {
+      responseType: 'blob',
+    });
+    return res;
   },
 
   // ── Admin Payment Methods ─────────────────────────────────────────────────
@@ -77,15 +82,23 @@ const paymentService = {
 
   // ── Settings (QR & Venue) ─────────────────────────────────────────────────
   uploadPaymentQr: async (formData) => {
-    const res = await api.post('/settings/payment-qr', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await api.post('/settings/payment-qr', formData);
+    return res.data;
+  },
+
+  updatePaymentConfig: async (configData) => {
+    const res = await api.put('/settings/payment-config', configData);
     return res.data;
   },
 
   getPaymentQrUrl: () => {
     const token = localStorage.getItem('token');
-    return `/api/settings/payment-qr?token=${encodeURIComponent(token || '')}`;
+    return getApiUrl(`/settings/payment-qr?token=${encodeURIComponent(token || '')}`);
+  },
+
+  getPaymentQrBlob: async () => {
+    const res = await api.get('/settings/payment-qr', { responseType: 'blob' });
+    return res;
   },
 
   updateRound3Venue: async (venueData) => {

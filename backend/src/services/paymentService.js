@@ -54,35 +54,51 @@ class ManualUpiPaymentProvider extends PaymentProvider {
       throw err;
     }
 
-    const round2History = paymentHistory.filter((p) => (p.round || 2) === 2);
-    const round3History = paymentHistory.filter((p) => p.round === 3);
-
     const latestPayment = paymentHistory[0] || null;
+    const isEligible = team.status === 'Qualified for Next Round' || team.paymentStatus !== 'Not Required';
+    const paymentAmount = team.paymentAmount || settings?.round2Fee || 1500;
+
+    let displayStatus = 'Not Eligible';
+    if (!isEligible) {
+      displayStatus = 'Not Eligible';
+    } else if (team.paymentStatus === 'Verified') {
+      displayStatus = 'Payment Successful';
+    } else if (team.paymentStatus === 'Submitted') {
+      displayStatus = 'Under Review';
+    } else if (team.paymentStatus === 'Rejected') {
+      displayStatus = 'Payment Failed';
+    } else {
+      displayStatus = 'Payment Pending';
+    }
 
     return {
       teamId: team.teamId,
       teamName: team.teamName,
       status: team.status,
       currentRound: team.currentRound,
-      // Backward compatible Round 2 fields
+      isEligible,
+      displayStatus,
       paymentStatus: team.paymentStatus,
-      paymentAmount: team.paymentAmount || 0,
-      // Round 3 specific fields
-      round3PaymentStatus: team.round3PaymentStatus || 'Not Required',
-      round3PaymentAmount: team.round3PaymentAmount || 0,
+      paymentAmount,
+      // Backward-compatible Round 3 fields (no payment required after Round 2)
+      round3PaymentStatus: 'Not Required',
+      round3PaymentAmount: 0,
       round2: {
         paymentStatus: team.paymentStatus,
-        paymentAmount: team.paymentAmount || 0,
-        latestPayment: round2History[0] || null,
-        paymentHistory: round2History,
+        paymentAmount,
+        latestPayment,
+        paymentHistory,
       },
       round3: {
-        paymentStatus: team.round3PaymentStatus || 'Not Required',
-        paymentAmount: team.round3PaymentAmount || 0,
-        latestPayment: round3History[0] || null,
-        paymentHistory: round3History,
+        paymentStatus: 'Not Required',
+        paymentAmount: 0,
+        latestPayment: null,
+        paymentHistory: [],
       },
       upiId: settings?.upiId || null,
+      paymentInstructions:
+        settings?.paymentInstructions ||
+        '1. Scan the official UPI QR code or copy the UPI ID.\n2. Complete a single one-time ₹1,500 registration payment for your team via any UPI app.\n3. Note down the 12-digit UPI Transaction ID / UTR number from the bank confirmation.\n4. Upload the payment receipt screenshot and submit proof for admin review.',
       hasQr: !!settings?.paymentQrPath,
       qrUrl: settings?.paymentQrPath ? '/api/settings/payment-qr' : null,
       latestPayment,
@@ -91,68 +107,38 @@ class ManualUpiPaymentProvider extends PaymentProvider {
   }
 
   /**
-   * Submit payment proof (Transaction ID + Screenshot) for Round 2 or Round 3
+   * Submit payment proof (Transaction ID + Screenshot) for one-time registration fee
    */
   async submitProof({ team, student, transactionId, file, round }) {
-    const targetRound = round
-      ? parseInt(round, 10)
-      : team.currentRound === 3 && team.round3PaymentStatus !== 'Not Required'
-      ? 3
-      : 2;
+    // Round 3 fee is strictly deprecated - registration is one-time ₹1,500 before Round 2
+    if (round && parseInt(round, 10) === 3) {
+      const err = new Error('No payment is required for Round 3. Registration is a one-time ₹1,500 payment before Round 2.');
+      err.statusCode = 400;
+      throw err;
+    }
 
-    if (targetRound === 2) {
-      if (team.status !== 'Qualified for Next Round' && team.paymentStatus === 'Not Required') {
-        const err = new Error('Payment is only required for teams shortlisted for Round 2.');
-        err.statusCode = 400;
-        throw err;
-      }
+    // Eligibility check: only Round 1 shortlisted teams can pay
+    if (team.status !== 'Qualified for Next Round' && team.paymentStatus === 'Not Required') {
+      const err = new Error('Payment is only required for Round 1 shortlisted teams.');
+      err.statusCode = 400;
+      throw err;
+    }
 
-      if (team.paymentStatus === 'Verified') {
-        const err = new Error('Payment has already been verified for this team.');
-        err.statusCode = 400;
-        throw err;
-      }
+    if (team.paymentStatus === 'Verified') {
+      const err = new Error('Registration payment has already been verified for this team. No additional payment is required.');
+      err.statusCode = 400;
+      throw err;
+    }
 
-      if (team.paymentStatus === 'Submitted') {
-        const err = new Error('A payment submission is already under review for this team.');
-        err.statusCode = 400;
-        throw err;
-      }
-    } else if (targetRound === 3) {
-      // Must have Round 2 payment verified first
-      if (team.paymentStatus !== 'Verified') {
-        const err = new Error('Round 2 payment must be verified before submitting Round 3 payment proof.');
-        err.statusCode = 400;
-        throw err;
-      }
-
-      // Must be eligible for Round 3
-      if (team.currentRound < 3 || team.round3PaymentStatus === 'Not Required') {
-        const err = new Error('Round 3 payment is only required for teams advancing to Round 3.');
-        err.statusCode = 400;
-        throw err;
-      }
-
-      if (team.round3PaymentStatus === 'Verified') {
-        const err = new Error('Round 3 payment has already been verified for this team.');
-        err.statusCode = 400;
-        throw err;
-      }
-
-      if (team.round3PaymentStatus === 'Submitted') {
-        const err = new Error('A Round 3 payment submission is already under review for this team.');
-        err.statusCode = 400;
-        throw err;
-      }
-    } else {
-      const err = new Error('Invalid payment round specified.');
+    if (team.paymentStatus === 'Submitted') {
+      const err = new Error('A payment submission is already under review for this team.');
       err.statusCode = 400;
       throw err;
     }
 
     const normalizedTxId = (transactionId || '').trim().toUpperCase();
 
-    // Pre-check duplicate active/verified transaction ID across ALL payments (cross-round & cross-team)
+    // Pre-check duplicate active/verified transaction ID across ALL payments
     const existingActive = await Payment.findOne({
       transactionId: normalizedTxId,
       status: { $in: ['Submitted', 'Verified'] },
@@ -172,11 +158,13 @@ class ManualUpiPaymentProvider extends PaymentProvider {
       uploadedAt: new Date(),
     };
 
-    const paymentAmount = targetRound === 3 ? team.round3PaymentAmount || 0 : team.paymentAmount || 0;
+    // Strict server-enforced amount (defaults to 1500)
+    const settings = await HackathonSettings.findOne({ key: 'default' });
+    const paymentAmount = team.paymentAmount || settings?.round2Fee || 1500;
 
     const payment = await Payment.create({
       team: team._id,
-      round: targetRound,
+      round: 2,
       amount: paymentAmount,
       transactionId: normalizedTxId,
       screenshot: screenshotData,
@@ -186,11 +174,10 @@ class ManualUpiPaymentProvider extends PaymentProvider {
       submittedAt: new Date(),
     });
 
-    if (targetRound === 3) {
-      team.round3PaymentStatus = 'Submitted';
-    } else {
-      team.paymentStatus = 'Submitted';
-    }
+    team.paymentStatus = 'Submitted';
+    team.paymentAmount = paymentAmount;
+    team.round3PaymentStatus = 'Not Required';
+    team.round3PaymentAmount = 0;
     await team.save();
 
     return payment;
@@ -225,16 +212,12 @@ class ManualUpiPaymentProvider extends PaymentProvider {
     payment.verifiedAt = new Date();
     await payment.save({ session });
 
-    if (payment.round === 3) {
-      team.round3PaymentStatus = 'Verified';
-      if (team.currentRound < 3) {
-        team.currentRound = 3;
-      }
-    } else {
-      team.paymentStatus = 'Verified';
-      if (team.currentRound < 2) {
-        team.currentRound = 2;
-      }
+    // Mark team one-time registration as verified & unlock Round 2
+    team.paymentStatus = 'Verified';
+    team.round3PaymentStatus = 'Not Required';
+    team.round3PaymentAmount = 0;
+    if (team.currentRound < 2) {
+      team.currentRound = 2;
     }
     await team.save({ session });
 

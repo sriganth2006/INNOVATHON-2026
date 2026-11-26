@@ -7,17 +7,13 @@ import api from './api';
 
 export const submissionService = {
   // Student submission operations
-  submitRound1: async (formData) => {
-    const res = await api.post('/submissions/round1', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+  submitRound1: async (data) => {
+    const res = await api.post('/submissions/round1', data);
     return res.data;
   },
 
-  editRound1: async (formData) => {
-    const res = await api.put('/submissions/round1', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+  editRound1: async (data) => {
+    const res = await api.put('/submissions/round1', data);
     return res.data;
   },
 
@@ -28,16 +24,12 @@ export const submissionService = {
 
   // Student Round 2 operations
   submitRound2: async (formData) => {
-    const res = await api.post('/submissions/round2', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await api.post('/submissions/round2', formData);
     return res.data;
   },
 
   editRound2: async (formData) => {
-    const res = await api.put('/submissions/round2', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await api.put('/submissions/round2', formData);
     return res.data;
   },
 
@@ -49,6 +41,13 @@ export const submissionService = {
   downloadDocument: async (submissionId, fileIndex = 0) => {
     const res = await api.get(`/submissions/${submissionId}/document`, {
       params: { fileIndex },
+      responseType: 'blob',
+    });
+    return res;
+  },
+
+  downloadScreenshot: async (submissionId) => {
+    const res = await api.get(`/submissions/${submissionId}/screenshot`, {
       responseType: 'blob',
     });
     return res;
