@@ -1212,14 +1212,18 @@ const getMyTeamRound2Submission = asyncHandler(async (req, res) => {
       instructions:
         settings?.paymentInstructions ||
         '1. Scan official UPI QR code.\n2. Complete one-time ₹1,500 registration payment for your team.\n3. Take a screenshot of the successful payment confirmation.\n4. Upload both your Round 2 Technical Proposal PDF and Payment Screenshot together.',
-      qrCodeUrl: settings?.paymentQrPath ? '/api/settings/payment-qr' : null,
+      qrCodeUrl: (settings?.paymentQrUrl || settings?.paymentQrPath)
+        ? '/api/settings/payment-qr'
+        : null,
     },
     upiId: settings?.upiId || null,
     paymentInstructions:
       settings?.paymentInstructions ||
       '1. Scan official UPI QR code.\n2. Complete one-time ₹1,500 registration payment for your team.\n3. Take a screenshot of the successful payment confirmation.\n4. Upload both your Round 2 Technical Proposal PDF and Payment Screenshot together.',
-    hasQr: !!settings?.paymentQrPath,
-    qrUrl: settings?.paymentQrPath ? '/api/settings/payment-qr' : null,
+    hasQr: !!(settings?.paymentQrUrl || settings?.paymentQrPath),
+    qrUrl: (settings?.paymentQrUrl || settings?.paymentQrPath)
+      ? '/api/settings/payment-qr'
+      : null,
   });
 });
 

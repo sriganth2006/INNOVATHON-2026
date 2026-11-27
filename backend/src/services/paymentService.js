@@ -99,8 +99,10 @@ class ManualUpiPaymentProvider extends PaymentProvider {
       paymentInstructions:
         settings?.paymentInstructions ||
         '1. Scan the official UPI QR code or copy the UPI ID.\n2. Complete a single one-time ₹1,500 registration payment for your team via any UPI app.\n3. Note down the 12-digit UPI Transaction ID / UTR number from the bank confirmation.\n4. Upload the payment receipt screenshot and submit proof for admin review.',
-      hasQr: !!settings?.paymentQrPath,
-      qrUrl: settings?.paymentQrPath ? '/api/settings/payment-qr' : null,
+      hasQr: !!(settings?.paymentQrUrl || settings?.paymentQrPath),
+      qrUrl: (settings?.paymentQrUrl || settings?.paymentQrPath)
+        ? '/api/settings/payment-qr'
+        : null,
       latestPayment,
       paymentHistory,
     };

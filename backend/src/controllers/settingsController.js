@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const HackathonSettings = require('../models/HackathonSettings');
+const cloudinary = require('../config/cloudinary');
 const Team = require('../models/Team');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess, sendError } = require('../utils/apiResponse');
@@ -19,7 +20,10 @@ const {
   resolveContainedFilePath,
   sanitizeDownloadFilename,
 } = require('../utils/fileSecurity');
-const { UPLOAD_QR_DIR, UPLOAD_GUIDELINES_DIR } = require('../middleware/uploadMiddleware');
+const {
+  UPLOAD_QR_DIR,
+  UPLOAD_GUIDELINES_DIR,
+} = require('../middleware/uploadMiddleware');
 const exportService = require('../services/exportService');
 
 const FALLBACK_DOMAINS = [
@@ -195,55 +199,128 @@ const uploadPaymentQr = asyncHandler(async (req, res) => {
     return sendError(res, 'QR image file is required.', null, 400);
   }
 
-  const isValidImage = await verifyImageMagicBytes(req.file.path);
-  if (!isValidImage) {
-    await fs.promises.unlink(req.file.path).catch(() => { });
-    return sendError(res, 'Invalid file format: QR code must be a valid PNG, JPG, or WEBP image.', null, 400);
-  }
+  let uploadedAsset = null;
 
-  let settings = await HackathonSettings.findOne({ key: 'default' });
-  if (!settings) {
-    settings = await HackathonSettings.create({ key: 'default' });
-  }
+  try {
+    const isValidImage = await verifyImageMagicBytes(req.file.path);
 
-  // Delete previous QR file if it existed
-  if (settings.paymentQrPath) {
-    const oldPath = path.join(UPLOAD_QR_DIR, settings.paymentQrPath);
-    if (fs.existsSync(oldPath)) {
-      await fs.promises.unlink(oldPath).catch(() => { });
+    if (!isValidImage) {
+      return sendError(
+        res,
+        'Invalid file format: QR code must be a valid PNG, JPG, or WEBP image.',
+        null,
+        400
+      );
     }
-  }
 
-  settings.paymentQrPath = req.file.filename;
-  if (req.body.upiId) {
-    settings.upiId = req.body.upiId.trim();
-  }
-  if (req.body.paymentInstructions) {
-    settings.paymentInstructions = req.body.paymentInstructions.trim();
-  }
-  await settings.save();
+    // Upload QR image to Cloudinary.
+    uploadedAsset = await cloudinary.uploader.upload(req.file.path, {
+      folder: 'innovathon-2026/payment-qr',
+      resource_type: 'image',
+    });
 
-  return sendSuccess(res, 'UPI QR code uploaded successfully.', {
-    qrFilename: settings.paymentQrPath,
-    upiId: settings.upiId,
-    paymentInstructions: settings.paymentInstructions,
-  });
+    let settings = await HackathonSettings.findOne({ key: 'default' });
+
+    if (!settings) {
+      settings = await HackathonSettings.create({ key: 'default' });
+    }
+
+    const oldPublicId = settings.paymentQrPublicId;
+
+    // Save Cloudinary URL and public ID in MongoDB.
+    settings.paymentQrUrl = uploadedAsset.secure_url;
+    settings.paymentQrPublicId = uploadedAsset.public_id;
+
+    // Preserve existing UPI ID if not supplied.
+    if (req.body.upiId !== undefined) {
+      settings.upiId = String(req.body.upiId).trim();
+    }
+
+    // Preserve existing payment instructions if not supplied.
+    if (req.body.paymentInstructions !== undefined) {
+      settings.paymentInstructions = String(
+        req.body.paymentInstructions
+      ).trim();
+    }
+
+    try {
+      await settings.save();
+    } catch (error) {
+      // Remove newly uploaded Cloudinary image if database save fails.
+      await cloudinary.uploader
+        .destroy(uploadedAsset.public_id)
+        .catch(() => { });
+
+      throw error;
+    }
+
+    invalidateSettingsCache();
+
+    // Delete the previous Cloudinary image only after successful DB save.
+    if (oldPublicId && oldPublicId !== uploadedAsset.public_id) {
+      await cloudinary.uploader
+        .destroy(oldPublicId)
+        .catch((error) => {
+          console.error(
+            '[Payment QR] Previous Cloudinary image cleanup failed:',
+            error.message
+          );
+        });
+    }
+
+    return sendSuccess(res, 'UPI QR code uploaded successfully.', {
+      qrUrl: settings.paymentQrUrl,
+      upiId: settings.upiId,
+      paymentInstructions: settings.paymentInstructions,
+      hasQr: true,
+    });
+  } finally {
+    // Remove temporary file from the backend after Cloudinary upload.
+    await fs.promises.unlink(req.file.path).catch(() => { });
+  }
 });
 
 /**
- * @desc    Stream UPI QR image with access authorization
+ * @desc    Retrieve UPI QR image with access authorization
  * @route   GET /api/settings/payment-qr
  * @access  Auth (Admin, or Student belonging to a shortlisted team)
  */
 const streamPaymentQr = asyncHandler(async (req, res) => {
-  const settings = await HackathonSettings.findOne({ key: 'default' });
-  let qrFilename = settings?.paymentQrPath;
+  const userRole = req.userRole || req.user?.role;
 
-  // Resilient fallback: If no paymentQrPath or file missing, look for latest file in UPLOAD_QR_DIR
+  // Authorization must happen before returning the Cloudinary URL.
+  if (userRole !== 'admin' && userRole !== 'student') {
+    return sendError(res, 'Access denied.', null, 403);
+  }
+
+  const settings = await HackathonSettings.findOne({ key: 'default' });
+
+  if (!settings) {
+    return sendError(
+      res,
+      'UPI QR code has not been uploaded by the administrator.',
+      null,
+      404
+    );
+  }
+
+  // Preferred method: redirect to the permanent Cloudinary image.
+  if (settings.paymentQrUrl) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.redirect(302, settings.paymentQrUrl);
+  }
+
+  // Legacy fallback: serve the QR image from the local upload folder.
+  let qrFilename = settings.paymentQrPath;
   let resolvedPath = null;
+
   if (qrFilename) {
     try {
-      const candidate = resolveContainedFilePath(UPLOAD_QR_DIR, qrFilename);
+      const candidate = resolveContainedFilePath(
+        UPLOAD_QR_DIR,
+        qrFilename
+      );
+
       await fs.promises.access(candidate, fs.constants.R_OK);
       resolvedPath = candidate;
     } catch {
@@ -875,12 +952,20 @@ const updatePaymentConfig = asyncHandler(async (req, res) => {
   }
 
   await settings.save();
+  invalidateSettingsCache();
 
-  return sendSuccess(res, 'Payment configuration updated successfully.', {
-    upiId: settings.upiId,
-    paymentInstructions: settings.paymentInstructions,
-    hasQr: !!settings.paymentQrPath,
-  });
+  return sendSuccess(
+    res,
+    'Payment configuration updated successfully.',
+    {
+      upiId: settings.upiId,
+      paymentInstructions: settings.paymentInstructions,
+      hasQr: !!(
+        settings.paymentQrUrl ||
+        settings.paymentQrPath
+      ),
+    }
+  );
 });
 
 /**

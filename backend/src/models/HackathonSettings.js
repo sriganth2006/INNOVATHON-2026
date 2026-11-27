@@ -150,6 +150,8 @@ const hackathonSettingsSchema = new mongoose.Schema(
     },
     /** File path / URL of the uploaded UPI QR image */
     paymentQrPath: { type: String },
+    paymentQrUrl: { type: String },
+    paymentQrPublicId: { type: String },
     /** Admin UPI ID shown to participants */
     upiId: { type: String },
     /** Admin-configured payment instructions displayed to student leaders */
