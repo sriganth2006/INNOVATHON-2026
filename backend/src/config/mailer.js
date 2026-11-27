@@ -1,76 +1,153 @@
 /**
- * mailer.js — Nodemailer SMTP transporter.
- * Never logs credentials, emails with passwords, or OTP secrets.
+ * mailer.js — Gmail API email delivery service.
+ * Uses HTTPS instead of SMTP for Render compatibility.
  */
 
 'use strict';
 
-const nodemailer = require('nodemailer');
+const { google } = require('googleapis');
 
-let transporter = null;
+let gmailClient = null;
 let testEmailHook = null;
 
-/**
- * Register an in-memory email listener for test environments.
- * Allows tests to capture sent emails without logging credentials to stdout.
- * @param {Function|null} fn - ({ to, subject, html, text }) => void
- */
 function setTestEmailHook(fn) {
   testEmailHook = fn;
 }
 
-function getTransporter() {
-  if (!transporter) {
-    if (process.env.SMTP_HOST && process.env.SMTP_USER) {
-      transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: parseInt(process.env.SMTP_PORT, 10) || 587,
-        secure: parseInt(process.env.SMTP_PORT, 10) === 465,
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
-        },
-      });
-    } else {
-      // Fallback dev transporter (e.g. mock / test stream)
-      transporter = nodemailer.createTransport({
-        streamTransport: true,
-        newline: 'windows',
-      });
-    }
+function getGmailClient() {
+  if (gmailClient) return gmailClient;
+
+  const {
+    GMAIL_CLIENT_ID,
+    GMAIL_CLIENT_SECRET,
+    GMAIL_REFRESH_TOKEN,
+  } = process.env;
+
+  if (
+    !GMAIL_CLIENT_ID ||
+    !GMAIL_CLIENT_SECRET ||
+    !GMAIL_REFRESH_TOKEN
+  ) {
+    throw new Error(
+      'Gmail API environment variables are not configured'
+    );
   }
-  return transporter;
+
+  const oauth2Client = new google.auth.OAuth2(
+    GMAIL_CLIENT_ID,
+    GMAIL_CLIENT_SECRET,
+    'https://developers.google.com/oauthplayground'
+  );
+
+  oauth2Client.setCredentials({
+    refresh_token: GMAIL_REFRESH_TOKEN,
+  });
+
+  gmailClient = google.gmail({
+    version: 'v1',
+    auth: oauth2Client,
+  });
+
+  return gmailClient;
 }
 
-/**
- * Send an email safely.
- * @param {Object} options - { to, subject, html, text }
- */
+function encodeMessage(message) {
+  return Buffer.from(message)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+function encodeSubject(subject) {
+  return `=?UTF-8?B?${Buffer.from(subject || '').toString('base64')}?=`;
+}
+
 async function sendMail({ to, subject, html, text }) {
-  const mailClient = getTransporter();
-  const mailOptions = {
-    from: process.env.SMTP_FROM || 'INNOVATHON 2026 <noreply@innovathon2026.com>',
-    to,
-    subject,
-    html,
-    text,
-  };
-
   try {
+    // Test hook for automated tests
     if (typeof testEmailHook === 'function') {
-      const hookRes = testEmailHook({ to, subject, html, text });
+      const hookRes = testEmailHook({
+        to,
+        subject,
+        html,
+        text,
+      });
+
       if (hookRes && hookRes.success === false) {
-        return { success: false, error: hookRes.error || 'Simulated SMTP delivery failure' };
+        return {
+          success: false,
+          error: hookRes.error || 'Simulated delivery failure',
+        };
       }
-      return { success: true, messageId: `<mock-${Date.now()}@innovathon2026.test>` };
+
+      return {
+        success: true,
+        messageId: `<mock-${Date.now()}@innovathon2026.test>`,
+      };
     }
-    const info = await mailClient.sendMail(mailOptions);
-    return { success: true, messageId: info.messageId };
+
+    const sender = process.env.GMAIL_USER;
+
+    if (!sender) {
+      throw new Error(
+        'GMAIL_USER environment variable is not configured'
+      );
+    }
+
+    const gmail = getGmailClient();
+
+    const boundary = `boundary_${Date.now()}`;
+
+    const rawMessage = [
+      `From: INNOVATHON 2026 <${sender}>`,
+      `To: ${to}`,
+      `Subject: ${encodeSubject(subject)}`,
+      'MIME-Version: 1.0',
+      `Content-Type: multipart/alternative; boundary="${boundary}"`,
+      '',
+      `--${boundary}`,
+      'Content-Type: text/plain; charset="UTF-8"',
+      'Content-Transfer-Encoding: base64',
+      '',
+      Buffer.from(text || '').toString('base64'),
+      `--${boundary}`,
+      'Content-Type: text/html; charset="UTF-8"',
+      'Content-Transfer-Encoding: base64',
+      '',
+      Buffer.from(html || '').toString('base64'),
+      `--${boundary}--`,
+    ].join('\r\n');
+
+    const response = await gmail.users.messages.send({
+      userId: 'me',
+      requestBody: {
+        raw: encodeMessage(rawMessage),
+      },
+    });
+
+    return {
+      success: true,
+      messageId: response.data.id,
+    };
   } catch (error) {
-    console.error(`[MAILER] Failed to deliver mail to ${to.replace(/(?<=.{2}).(?=[^@]*?@)/g, '*')}: ${error.message}`);
-    // Non-blocking in dev if SMTP is dummy/unconfigured
-    return { success: false, error: error.message };
+    const maskedTo = String(to || '').replace(
+      /(?<=.{2}).(?=[^@]*?@)/g,
+      '*'
+    );
+
+    console.error(
+      `[MAILER] Failed to deliver mail to ${maskedTo}: ${error.message}`
+    );
+
+    return {
+      success: false,
+      error: error.message,
+    };
   }
 }
 
-module.exports = { sendMail, setTestEmailHook };
+module.exports = {
+  sendMail,
+  setTestEmailHook,
+};
