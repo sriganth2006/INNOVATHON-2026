@@ -353,20 +353,33 @@ const streamPaymentQr = asyncHandler(async (req, res) => {
   }
 
   if (!resolvedPath) {
-    return sendError(res, 'UPI QR code has not been uploaded by the administrator.', null, 404);
-  }
-
-  const userRole = req.userRole || req.user?.role;
-  if (userRole !== 'admin' && userRole !== 'student') {
-    return sendError(res, 'Access denied.', null, 403);
+    return sendError(
+      res,
+      'UPI QR code has not been uploaded by the administrator.',
+      null,
+      404
+    );
   }
 
   const ext = path.extname(qrFilename).toLowerCase();
-  const mimeType = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
-  const downloadName = sanitizeDownloadFilename(qrFilename, 'upi-qr.png');
+
+  const mimeType =
+    ext === '.png'
+      ? 'image/png'
+      : ext === '.webp'
+        ? 'image/webp'
+        : 'image/jpeg';
+
+  const downloadName = sanitizeDownloadFilename(
+    qrFilename,
+    'upi-qr.png'
+  );
 
   res.setHeader('Content-Type', mimeType);
-  res.setHeader('Content-Disposition', `inline; filename="${downloadName}"`);
+  res.setHeader(
+    'Content-Disposition',
+    `inline; filename="${downloadName}"`
+  );
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
